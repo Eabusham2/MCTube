@@ -11,6 +11,7 @@
     "issues": "https://github.com/Eabusham2/SkyTube/issues"
   },
   "license": "MIT",
+  "icon": "assets/skytube/icon.png",
   "environment": "client",
   "entrypoints": {"client": ["dev.eyad.skytube.client.SkyTubeClient"]},
   "mixins": ["skytube.mixins.json"],
