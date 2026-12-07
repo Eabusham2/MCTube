@@ -189,6 +189,7 @@ jobs:
           name: release-assets
           path: assets
       - name: Publish verified release assets
+        id: publish
         env:
           GH_TOKEN: ${{ github.token }}
           GH_REPO: ${{ github.repository }}
@@ -280,3 +281,38 @@ jobs:
           verify_tag
           [[ "$(gh release view "$tag" --json isDraft --jq .isDraft)" == false ]] || die "$tag was not published."
           echo "Published $tag from $GITHUB_SHA." >> "$GITHUB_STEP_SUMMARY"
+          echo "tag=$tag" >> "$GITHUB_OUTPUT"
+          echo "published=true" >> "$GITHUB_OUTPUT"
+
+      # Modrinth and CurseForge. Each step turns on once its repository variable
+      # (MODRINTH_ID / CURSEFORGE_ID = project ID) and secret
+      # (MODRINTH_TOKEN / CURSEFORGE_TOKEN) are set in Settings -> Secrets and variables -> Actions.
+      - name: Publish to Modrinth
+        if: steps.publish.outputs.published == 'true' && vars.MODRINTH_ID != ''
+        uses: Kir-Antipov/mc-publish@v3.3
+        with:
+          modrinth-id: ${{ vars.MODRINTH_ID }}
+          modrinth-token: ${{ secrets.MODRINTH_TOKEN }}
+          files: assets/!(*-sources).jar
+          name: SkyTube ${{ steps.publish.outputs.tag }}
+          loaders: fabric
+          game-versions: 1.21.11
+          java: 21
+          dependencies: |
+            fabric-api(required){modrinth:P7dR8mSH}{curseforge:306612}
+            mcef-modern(required){modrinth:YJFfu5pH}#(ignore:curseforge)
+
+      - name: Publish to CurseForge
+        if: steps.publish.outputs.published == 'true' && vars.CURSEFORGE_ID != ''
+        uses: Kir-Antipov/mc-publish@v3.3
+        with:
+          curseforge-id: ${{ vars.CURSEFORGE_ID }}
+          curseforge-token: ${{ secrets.CURSEFORGE_TOKEN }}
+          files: assets/!(*-sources).jar
+          name: SkyTube ${{ steps.publish.outputs.tag }}
+          loaders: fabric
+          game-versions: 1.21.11
+          java: 21
+          dependencies: |
+            fabric-api(required){modrinth:P7dR8mSH}{curseforge:306612}
+            mcef-modern(required){modrinth:YJFfu5pH}#(ignore:curseforge)
