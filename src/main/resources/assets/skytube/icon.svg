@@ -1,72 +1,39 @@
 <svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 512 512" width="512" height="512">
   <defs>
-    <linearGradient id="sky" x1="0" y1="0" x2="0" y2="1">
-      <stop offset="0" stop-color="#2F7DE1"/>
-      <stop offset="0.6" stop-color="#7CC2FF"/>
-      <stop offset="1" stop-color="#D6EEFF"/>
+    <linearGradient id="badge" x1="0" y1="0" x2="0" y2="1">
+      <stop offset="0" stop-color="#4FC3FF"/>
+      <stop offset="1" stop-color="#1D6FE0"/>
     </linearGradient>
-    <linearGradient id="screen" x1="0" y1="0" x2="0" y2="1">
-      <stop offset="0" stop-color="#1E2A3D"/>
-      <stop offset="1" stop-color="#0F1724"/>
+    <linearGradient id="gloss" x1="0" y1="0" x2="1" y2="1">
+      <stop offset="0" stop-color="#FFFFFF" stop-opacity="0.07"/>
+      <stop offset="0.5" stop-color="#FFFFFF" stop-opacity="0"/>
     </linearGradient>
-    <linearGradient id="exhaust" x1="0" y1="0" x2="0" y2="1">
-      <stop offset="0" stop-color="#FFE27A"/>
-      <stop offset="0.5" stop-color="#FFB04A" stop-opacity="0.7"/>
-      <stop offset="1" stop-color="#FF8A3D" stop-opacity="0"/>
-    </linearGradient>
-    <linearGradient id="wing" x1="0" y1="0" x2="0" y2="1">
-      <stop offset="0" stop-color="#5A6A88"/>
-      <stop offset="1" stop-color="#36425A"/>
-    </linearGradient>
-    <clipPath id="tile"><rect width="512" height="512" rx="112"/></clipPath>
+    <clipPath id="badgeClip"><circle cx="256" cy="256" r="164"/></clipPath>
   </defs>
-  <g clip-path="url(#tile)">
-    <rect width="512" height="512" fill="url(#sky)"/>
-    <!-- clouds -->
-    <g fill="#FFFFFF" opacity="0.92">
-      <rect x="10" y="236" width="118" height="30" rx="15"/>
-      <rect x="42" y="220" width="62" height="30" rx="15"/>
-      <rect x="392" y="200" width="118" height="30" rx="15"/>
-      <rect x="420" y="184" width="64" height="30" rx="15"/>
-    </g>
-    <!-- glowing floating screen -->
-    <rect x="108" y="40" width="296" height="178" rx="28" fill="#FFFFFF" opacity="0.25"/>
-    <rect x="120" y="52" width="272" height="156" rx="24" fill="#FFFFFF"/>
-    <rect x="134" y="66" width="244" height="128" rx="14" fill="url(#screen)"/>
-    <circle cx="256" cy="130" r="40" fill="#FFFFFF" opacity="0.14"/>
-    <path d="M240 103 L286 130 L240 157 Z" fill="#FFFFFF"/>
+  <!-- black screen -->
+  <rect width="512" height="512" rx="112" fill="#000000"/>
+  <rect x="14" y="14" width="484" height="484" rx="100" fill="none" stroke="#1C1C1C" stroke-width="4"/>
+  <rect width="512" height="512" rx="112" fill="url(#gloss)"/>
 
-    <!-- flyer seen from behind, heading into the screen -->
-    <!-- wings, spread back from the shoulders -->
-    <path d="M238 318 C196 300 128 304 72 334 C98 352 116 384 126 424 C160 404 196 388 232 378 Z" fill="url(#wing)"/>
-    <path d="M274 318 C316 300 384 304 440 334 C414 352 396 384 386 424 C352 404 316 388 280 378 Z" fill="url(#wing)"/>
-    <path d="M72 334 C98 352 116 384 126 424 L144 410 C134 378 116 352 96 340 Z" fill="#2A3447"/>
-    <path d="M440 334 C414 352 396 384 386 424 L368 410 C378 378 396 352 416 340 Z" fill="#2A3447"/>
+  <!-- play badge -->
+  <circle cx="256" cy="256" r="164" fill="url(#badge)"/>
+  <circle cx="256" cy="256" r="164" fill="none" stroke="#FFFFFF" stroke-opacity="0.25" stroke-width="6"/>
+  <path d="M232 132 L304 174 L232 216 Z" fill="#FFFFFF" stroke="#FFFFFF" stroke-width="10" stroke-linejoin="round"/>
+
+  <!-- dark flyer inside the badge, outlined -->
+  <g clip-path="url(#badgeClip)" fill="#0A0F1A" stroke="#BFE9FF" stroke-width="5" stroke-linejoin="round" stroke-linecap="round">
+    <!-- glider wings -->
+    <path d="M244 300 C214 286 168 288 128 312 C146 326 158 348 164 374 C188 360 214 350 240 344 Z"/>
+    <path d="M268 300 C298 286 344 288 384 312 C366 326 354 348 348 374 C324 360 298 350 272 344 Z"/>
     <!-- legs -->
-    <rect x="232" y="392" width="22" height="70" rx="9" fill="#1E2738"/>
-    <rect x="258" y="392" width="22" height="70" rx="9" fill="#1E2738"/>
+    <rect x="240" y="350" width="15" height="56" rx="6"/>
+    <rect x="257" y="350" width="15" height="56" rx="6"/>
     <!-- torso -->
-    <rect x="224" y="310" width="64" height="92" rx="14" fill="#1E2738"/>
-    <!-- left arm swept back -->
-    <line x1="230" y1="326" x2="196" y2="384" stroke="#1E2738" stroke-width="22" stroke-linecap="round"/>
+    <rect x="234" y="290" width="44" height="66" rx="9"/>
+    <!-- arms -->
+    <rect x="216" y="292" width="15" height="54" rx="6" transform="rotate(14 223 294)"/>
+    <rect x="281" y="292" width="15" height="54" rx="6" transform="rotate(-14 289 294)"/>
     <!-- head -->
-    <rect x="228" y="260" width="56" height="56" rx="13" fill="#1E2738"/>
-    <!-- exhaust trailing back toward the viewer -->
-    <path d="M322 270 C330 300 338 330 352 370 L370 362 C352 326 344 296 338 266 Z" fill="url(#exhaust)"/>
-    <g fill="#FFE27A">
-      <circle cx="366" cy="384" r="6"/>
-      <circle cx="384" cy="404" r="4"/>
-      <circle cx="352" cy="402" r="3.5"/>
-    </g>
-    <!-- right arm raised, holding the rocket -->
-    <line x1="282" y1="326" x2="324" y2="262" stroke="#1E2738" stroke-width="22" stroke-linecap="round"/>
-    <!-- rocket pointing at the screen -->
-    <g transform="rotate(-14 330 230)">
-      <rect x="318" y="206" width="26" height="62" rx="6" fill="#E8483B"/>
-      <rect x="318" y="224" width="26" height="9" fill="#FFFFFF" opacity="0.9"/>
-      <path d="M318 206 L331 182 L344 206 Z" fill="#F4F4F4"/>
-    </g>
-    <!-- hand over the rocket -->
-    <circle cx="326" cy="258" r="13" fill="#1E2738"/>
+    <rect x="236" y="250" width="40" height="40" rx="9"/>
   </g>
 </svg>
