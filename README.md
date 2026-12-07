@@ -1,3 +1,5 @@
+<img src="src/main/resources/assets/skytube/icon.png" alt="SkyTube icon" width="128" align="right">
+
 # SkyTube
 
 **A YouTube cinema in your Minecraft sky.** Client-side Fabric mod for **Minecraft Java 1.21.11**.
@@ -5,6 +7,14 @@
 Paste a video, live stream or playlist and watch it follow your view in the Minecraft sky. The screen stops above the horizon when you look down, accounting for its adjustable size. Playback and audio pause below **90% visibility** by default; the threshold, automatic visibility pause and cloud opacity are configurable.
 
 [Download releases](https://github.com/Eabusham2/SkyTube/releases) · [Report an issue](https://github.com/Eabusham2/SkyTube/issues) · [Account setup](docs/ACCOUNT_SETUP.md)
+
+| The screen in the sky | Flying with an elytra |
+|---|---|
+| ![](docs/images/screen-in-the-sky.png) | ![](docs/images/flying-with-elytra.png) |
+| **Player menu** | **Display menu** |
+| ![](docs/images/player-menu.png) | ![](docs/images/display-menu.png) |
+
+<sub>Captured by the in-game test run; the screen shows its test pattern instead of a video.</sub>
 
 ## Install
 
