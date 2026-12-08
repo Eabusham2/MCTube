@@ -50,11 +50,11 @@ Every key can be changed in **Options → Controls → Key Binds → SkyTube**.
 | **H** | Toggle position lock / follow view |
 | **V** | Toggle the sky screen; hidden screen stops playback and audio |
 | **[** / **]** | Decrease / increase playback speed |
-| **G** | Hold for **1.75×**; double-tap to lock **1.75×** on or off |
+| **G** | Hold for **1.75×** on videos or live streams; double-tap to toggle on regular videos only |
 
 The popup has **Player**, **Display**, and **Account** pages. It includes Load, provider selection, play/pause, rewind, ad skip, previous/next, shuffle, speed, Go live, Interact, screen toggle, volume, visibility threshold, automatic visibility pause, screen size, cloud opacity, a position-lock toggle, live mode and catch-up. Settings save automatically.
 
-The speed key works with videos and live streams. Two short taps within **300 ms** toggle the boost; a long hold stays momentary. Releasing a momentary boost restores the selected speed, or **1.4×** if live catch-up still needs it. Manual **1.75×** takes priority over automatic catch-up. Menus and loss of focus suspend the boost; an intentional toggle resumes with gameplay and resets when leaving the world.
+Hold the speed key for **1.75×** on both videos and live streams. On regular videos, two short taps within **300 ms** toggle the boost; a long hold stays momentary. Live streams use **hold only**: enabling **Live stream** clears an existing video toggle and disables double-tap toggling. Releasing a momentary boost restores the selected speed, or **1.4×** if live catch-up still needs it. Manual **1.75×** takes priority over automatic catch-up. Menus and loss of focus suspend the boost; an intentional video toggle resumes with gameplay and resets when leaving the world.
 
 Rewind, Previous, Next and Go live require the chosen player to finish loading. If you press one of these controls too early, a message says the action did not run and asks you to retry when ready.
 

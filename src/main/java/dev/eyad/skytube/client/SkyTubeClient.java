@@ -153,6 +153,7 @@ public final class SkyTubeClient implements ClientModInitializer {
         int presses = 0;
         while (speedBoost.consumeClick()) presses++;
         boolean wasLatched = speedBoostKey.latched();
+        speedBoostKey.setToggleAllowed(!config.live);
         boolean enabled = client.level != null && server != null && loadedSource != null
                 && config.screenOn && client.isWindowActive() && client.screen == null;
         boolean boosted = speedBoostKey.tick(speedBoost.isDown(), presses, enabled, System.nanoTime() / 1_000_000);
@@ -220,6 +221,7 @@ public final class SkyTubeClient implements ClientModInitializer {
     }
     private void syncPreferences() {
         if (server == null) return;
+        updateSpeedBoost(Minecraft.getInstance());
         if (!config.provider.equals(sentProvider)) {
             sourceCommand = server.command("provider", config.provider);
             selectionCommand = Math.max(selectionCommand, sourceCommand);

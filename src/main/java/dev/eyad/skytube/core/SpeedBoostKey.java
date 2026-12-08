@@ -6,10 +6,19 @@ public final class SpeedBoostKey {
     private boolean held;
     private boolean latched;
     private boolean waitForRelease;
+    private boolean toggleAllowed = true;
     private long pressedAt;
     private long lastTap = -1;
 
     public boolean latched() { return latched; }
+
+    public void setToggleAllowed(boolean allowed) {
+        toggleAllowed = allowed;
+        if (!allowed) {
+            latched = false;
+            lastTap = -1;
+        }
+    }
 
     /** presses includes short presses completed between client ticks. */
     public boolean tick(boolean down, int presses, boolean enabled, long nowMs) {
@@ -44,6 +53,7 @@ public final class SpeedBoostKey {
     }
 
     private void tap(long nowMs) {
+        if (!toggleAllowed) return;
         if (lastTap >= 0 && nowMs - lastTap <= TAP_WINDOW_MS) {
             latched = !latched;
             lastTap = -1;
