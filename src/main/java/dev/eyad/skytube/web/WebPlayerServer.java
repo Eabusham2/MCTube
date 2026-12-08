@@ -40,9 +40,9 @@ public final class WebPlayerServer implements AutoCloseable {
     private static final Gson JSON = new Gson();
     private static final Set<String> COMMANDS = Set.of("load", "stop", "play", "pause", "toggle", "prev",
             "next", "liveEdge", "seek", "seekBy", "rate", "shuffle", "chat", "lowLatency", "volume",
-            "mute", "privacy", "provider", "manualPause", "live");
+            "mute", "privacy", "provider", "manualPause", "live", "speedBoost");
     private static final Set<String> PREFERENCES = Set.of("rate", "shuffle", "chat", "lowLatency", "live",
-            "volume", "mute", "privacy", "provider");
+            "volume", "mute", "privacy", "provider", "speedBoost");
     private final HttpServer server;
     private final ExecutorService executor = Executors.newVirtualThreadPerTaskExecutor();
     private final String authority;

@@ -109,6 +109,19 @@ class WebPlayerServerTest {
         }
     }
 
+    @Test void rapidSpeedKeyReleasePreservesTheNormalRateAndFinalBoostState() throws Exception {
+        try (var server = WebPlayerServer.start(); var http = HttpClient.newHttpClient()) {
+            server.command("rate", 1.25);
+            server.command("speedBoost", true);
+            server.command("speedBoost", false);
+            var commands = firstPoll(server, http);
+            assertEquals(2, commands.size());
+            assertEquals(1.25, commands.get(0).getAsJsonObject().get("value").getAsDouble());
+            assertEquals("speedBoost", commands.get(1).getAsJsonObject().get("action").getAsString());
+            assertFalse(commands.get(1).getAsJsonObject().get("value").getAsBoolean());
+        }
+    }
+
     @ParameterizedTest(name = "{0} {1} then {2} then {3}")
     @CsvSource({"lowLatency,false,seekBy,true", "lowLatency,false,,true", "shuffle,true,next,false"})
     void delayedPollPreservesModeChangesAndNavigation(String mode, boolean before, String transport, boolean after)

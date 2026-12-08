@@ -1,7 +1,11 @@
-/* Control only the public IFrame Player API. The cross-origin player owns its controls and audio. */
+/* Use the public IFrame API for playback and a scoped native bridge for exact temporary speeds. */
 "use strict";
 
 const SEEK_REPORT_GRACE_MS = 1500;
+const LIVE_TARGET_GAP = 1;
+const LIVE_CATCHUP_START_GAP = 2;
+const LIVE_JUMP_GAP = 8;
+const LIVE_JUMP_INTERVAL_MS = 15000;
 
 class SkyTubePlayer {
     constructor(adapter) {
@@ -16,6 +20,10 @@ class SkyTubePlayer {
         this.commandedPause = false;
         this.supersededPause = false;
         this.rate = 1;
+        this.speedBoost = false;
+        this.catchingUp = false;
+        this.catchupAfterSeek = false;
+        this.appliedOverride = null;
         this.volume = 100;
         this.muted = false;
         this.shuffle = false;
@@ -45,6 +53,8 @@ class SkyTubePlayer {
                 this.open({...value}, true);
                 break;
             case "stop":
+                this.speedBoost = this.catchingUp = false;
+                this.adapter.setPlaybackOverride?.(null, this.rate);
                 this.generation++;
                 this.adapter.destroy();
                 this.source = this.player = null;
@@ -65,6 +75,7 @@ class SkyTubePlayer {
                 if (this.userPaused) this.command("pause");
                 break;
             case "pause":
+                this.setCatchingUp(false);
                 this.supersededPause = false;
                 // Repeated pauses on an already-paused player produce no new acknowledgement.
                 if (p && (this.desiredPlaying || this.state === 1 || this.state === 3)) this.commandedPause = true;
@@ -116,6 +127,8 @@ class SkyTubePlayer {
                     const target = action === "seek" ? value : this.effectivePosition() + value;
                     const duration = p.getDuration();
                     this.followLive = false;
+                    this.catchupAfterSeek = false;
+                    this.setCatchingUp(false);
                     const seconds = Math.max(0, duration > 0 ? Math.min(duration, target) : target);
                     this.seekTo(seconds);
                     if (!this.desiredPlaying && this.state !== 2) this.command("pause");
@@ -125,7 +138,9 @@ class SkyTubePlayer {
                 this.followLive = true;
                 if (p && this.source.live && p.getDuration() > 0) {
                     this.lastCatchup = this.adapter.now();
-                    this.seekTo(Math.max(0, p.getDuration() - 1));
+                    this.setCatchingUp(false);
+                    this.catchupAfterSeek = true;
+                    this.seekTo(Math.max(0, p.getDuration() - LIVE_TARGET_GAP));
                     if (!this.desiredPlaying && this.state !== 2) this.command("pause");
                 }
                 break;
@@ -134,6 +149,10 @@ class SkyTubePlayer {
                     this.rate = value;
                     this.applyRate();
                 }
+                break;
+            case "speedBoost":
+                this.speedBoost = Boolean(value);
+                this.applyRate();
                 break;
             case "volume":
                 if (Number.isFinite(value)) {
@@ -190,6 +209,7 @@ class SkyTubePlayer {
                 if (this.source && this.source.live !== Boolean(value)) {
                     this.source.live = Boolean(value);
                     this.resetLiveObservations();
+                    this.applyRate();
                 }
                 break;
             case "lowLatency":
@@ -197,20 +217,23 @@ class SkyTubePlayer {
                 this.lowLatency = Boolean(value);
                 if (this.lowLatency) {
                     this.followLive = true;
-                    this.resetLiveObservations();
                 }
+                this.resetLiveObservations();
+                this.applyRate();
                 break;
         }
     }
 
     open(source, resetLive, restore = null) {
         const generation = ++this.generation;
+        this.adapter.setPlaybackOverride?.(null, this.rate);
         this.adapter.destroy();
         this.player = null;
         this.source = source;
         this.cuedStartSeconds = source.startSeconds || 0;
         this.pendingSeek = null;
         this.ready = false;
+        this.appliedOverride = null;
         this.state = -1;
         this.commandedPause = false;
         this.supersededPause = false;
@@ -276,7 +299,11 @@ class SkyTubePlayer {
 
     videoId() { return this.reportedVideoId() || this.selected; }
 
-    clockRate() { return this.state === 1 ? this.player.getPlaybackRate() : 0; }
+    playbackRate() {
+        return this.adapter.mediaState?.()?.playbackRate || this.player?.getPlaybackRate() || 1;
+    }
+
+    clockRate() { return this.state === 1 ? this.playbackRate() : 0; }
 
     effectivePosition() {
         const position = this.player.getCurrentTime() || 0;
@@ -489,17 +516,34 @@ class SkyTubePlayer {
         else this.player.unMute();
     }
 
-    applyRate() {
+    setCatchingUp(enabled) {
+        if (this.catchingUp === enabled) return;
+        this.catchingUp = enabled;
+        this.applyRate();
+    }
+
+    applyRate(maintain = false) {
         if (!this.ready) return;
+        const override = this.speedBoost ? 1.75 : this.catchingUp ? 1.4 : null;
+        const changed = override !== this.appliedOverride;
+        this.appliedOverride = override;
+        const native = this.adapter.setPlaybackOverride?.(override, this.rate) === true;
+        // Keep the native override's lease alive, but leave normal iframe speed controls alone.
+        if (override !== null && native) return;
+        if (override === null && maintain && !changed) return;
+        const requested = override ?? this.rate;
         const rates = this.player.getAvailablePlaybackRates();
-        if (rates && rates.includes(this.rate) && this.player.getPlaybackRate() !== this.rate) {
-            this.player.setPlaybackRate(this.rate);
+        // Never ask the SDK to silently round 1.4x to a different speed while the bridge loads.
+        const supported = rates?.includes(requested) ? requested : this.rate;
+        if (rates && rates.includes(supported) && this.player.getPlaybackRate() !== supported) {
+            this.player.setPlaybackRate(supported);
         }
     }
 
     onState(state) {
         const previous = this.state;
         this.state = state;
+        if (state !== 1) this.setCatchingUp(false);
         if (state === 1 || state === 0) this.cuedStartSeconds = null;
         else if (state === 5) this.cuedStartSeconds ??= 0;
         if (state === 1) {
@@ -547,13 +591,14 @@ class SkyTubePlayer {
 
     resetLiveObservations() {
         this.lastPosition = this.lastGrowth = this.durationSample = null;
+        this.catchingUp = this.catchupAfterSeek = false;
     }
 
     tick() {
         this.reconcilePlaylist();
         this.updateChat();
         if (this.ready && this.pendingSeek) this.effectivePosition();
-        if (this.ready && this.state === 1 && this.source.live && this.lowLatency) {
+        if (this.ready && this.state === 1 && this.desiredPlaying && this.source.live && this.lowLatency) {
             const now = this.adapter.now();
             const duration = this.player.getDuration();
             const position = this.player.getCurrentTime();
@@ -576,20 +621,37 @@ class SkyTubePlayer {
             const observedPosition = Math.min(position, this.pendingSeek?.target ?? position);
             if (this.lastPosition !== null && observedPosition < this.lastPosition - 4) this.followLive = false;
             this.lastPosition = observedPosition;
-            // The documented duration is stream elapsed time. This is only an estimate of the DVR edge.
-            if (this.followLive && this.lastGrowth !== null && now - this.lastGrowth <= 15000 &&
-                    position > 0 && duration - position > 8 && now - this.lastCatchup >= 15000) {
-                this.lastCatchup = now;
-                this.seekTo(Math.max(0, duration - 1));
+            const media = this.adapter.mediaState?.();
+            // The media element reports the available edge directly; SDK duration is only a fallback estimate.
+            const gap = media && Number.isFinite(media.liveGap) ? media.liveGap : duration - position;
+            const following = this.followLive && this.lastGrowth !== null && now - this.lastGrowth <= 15000 && position > 0;
+            const playable = !media || (!media.isAd && !media.paused && !media.seeking && !media.buffering);
+            if (following && playable && !this.pendingSeek) {
+                if (gap > LIVE_JUMP_GAP && now - this.lastCatchup >= LIVE_JUMP_INTERVAL_MS) {
+                    this.lastCatchup = now;
+                    this.setCatchingUp(false);
+                    this.catchupAfterSeek = true;
+                    this.seekTo(Math.max(0, duration - LIVE_TARGET_GAP));
+                } else {
+                    const enoughBuffer = !media || media.bufferAhead >= 0.75;
+                    const startGap = this.catchupAfterSeek ? LIVE_TARGET_GAP + 0.25 : LIVE_CATCHUP_START_GAP;
+                    this.setCatchingUp(enoughBuffer && gap > (this.catchingUp ? LIVE_TARGET_GAP : startGap));
+                    if (gap <= LIVE_TARGET_GAP) this.catchupAfterSeek = false;
+                }
+            } else {
+                this.setCatchingUp(false);
             }
+        } else {
+            this.setCatchingUp(false);
         }
+        this.applyRate(true);
     }
 
     status() {
         const p = this.ready ? this.player : null;
         return {ready: this.ready, state: this.state, videoId: this.videoId(), confirmedTargetVideoId: this.confirmedTargetVideoId(),
             currentTime: p?.getCurrentTime() || 0,
-            duration: p?.getDuration() || 0, playbackRate: p?.getPlaybackRate() || 1,
+            duration: p?.getDuration() || 0, playbackRate: p ? this.playbackRate() : 1,
             userPaused: this.userPaused, message: this.message};
     }
 }

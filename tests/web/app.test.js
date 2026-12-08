@@ -8,7 +8,10 @@ const web = path.resolve(__dirname, "../../src/main/resources/assets/skytube/web
 const settle = () => new Promise(setImmediate);
 
 class Element {
-    constructor(tag) { this.tag = tag; this.children = []; this.dataset = {}; }
+    constructor(tag) {
+        this.tag = tag; this.children = []; this.dataset = {};
+        if (tag === "iframe") this.contentWindow = {messages: [], postMessage(data, origin) { this.messages.push({data, origin}); }};
+    }
     append(child) { child.parent = this; this.children.push(child); }
     remove() {
         if (this.parent) this.parent.children = this.parent.children.filter(child => child !== this);
@@ -21,18 +24,21 @@ function page() {
     const head = new Element("head");
     const nodes = Object.fromEntries(["video", "chat", "placeholder"].map(id => [id, new Element(id)]));
     const timers = new Map();
+    const listeners = new Map();
+    let clock = 0;
     const ctx = vm.createContext({
-        URL, URLSearchParams, performance, location: new URL("http://127.0.0.1:34567/cap/"),
+        URL, URLSearchParams, performance: {now: () => clock}, location: new URL("http://127.0.0.1:34567/cap/"),
         document: {head, createElement: tag => new Element(tag),
             getElementById: id => nodes[id] || head.children.find(child => child.id === id)},
-        addEventListener() {}, fetch: () => new Promise(() => {}),
+        addEventListener(type, fn) { listeners.set(type, fn); }, fetch: () => new Promise(() => {}),
         setTimeout(fn, ms) { timers.set(fn, ms); return fn; },
         clearTimeout(fn) { timers.delete(fn); }
     });
     ctx.window = ctx;
     for (const name of ["player.js", "app.js"]) vm.runInContext(readFileSync(path.join(web, name), "utf8"), ctx);
     const controller = vm.runInContext("controller", ctx);
-    return {ctx, controller, head, nodes, timers};
+    return {ctx, controller, head, nodes, timers, now: value => { clock = value; },
+        emit: (type, event) => listeners.get(type)?.(event)};
 }
 
 function sdk() {
@@ -95,4 +101,39 @@ test("a second Load recovers if YouTube's bootstrap loaded but its widget script
     ctx.YT = sdk(); ctx.onYouTubeIframeAPIReady(); await settle();
     assert.equal(new URL(nodes.video.querySelector("iframe").src).pathname, "/embed/" + source.videoId);
     assert.equal(controller.status().message, "");
+});
+
+test("native media telemetry is scoped to the current iframe and expires before rate control claims success", async () => {
+    const {ctx, controller, nodes, now, emit} = page();
+    ctx.YT = sdk();
+    controller.command("load", {videoId: "M7lc1UVf-VE", autoplay: false});
+    await settle();
+    const adapter = vm.runInContext("adapter", ctx), frame = nodes.video.querySelector("iframe");
+    const origin = new URL(frame.src).origin;
+    const state = {type: "skytube-media-state", playbackRate: 1.4, liveGap: 8, bufferAhead: 6,
+        paused: false, seeking: false, buffering: false, isAd: false};
+    const send = changes => emit("message", {source: frame.contentWindow, origin, data: state, ...changes});
+    assert.equal(adapter.setPlaybackOverride(1.4, 1), false);
+    assert.equal(frame.contentWindow.messages.at(-1).origin, origin);
+    assert.deepEqual({...frame.contentWindow.messages.at(-1).data}, {type: "skytube-playback-rate", rate: 1.4, restoreRate: 1});
+    send({origin: "https://www.youtube.com"});
+    send({source: {}});
+    send({data: {...state, playbackRate: "1.4"}});
+    assert.equal(adapter.mediaState(), null);
+    send();
+    assert.equal(adapter.mediaState().playbackRate, 1.4);
+    assert.equal(adapter.setPlaybackOverride(1.75, 1.25), true);
+    now(1500);
+    assert.equal(adapter.mediaState().liveGap, 8);
+    now(1501);
+    assert.equal(adapter.mediaState(), null);
+    assert.equal(adapter.setPlaybackOverride(null, 1.25), false);
+    send({data: {...state, bufferAhead: -1}});
+    assert.equal(adapter.mediaState(), null);
+    send();
+    assert.ok(adapter.mediaState());
+    adapter.destroy();
+    send();
+    assert.equal(adapter.mediaState(), null);
+    assert.equal(adapter.setPlaybackOverride(1.4, 1), false);
 });

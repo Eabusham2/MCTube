@@ -47,6 +47,126 @@ function fixture() {
         command: (...args) => controller.command(...args)};
 }
 
+function nativeFixture(gap = 3) {
+    const f = fixture();
+    let overridden = false;
+    f.media = {playbackRate: 1, liveGap: gap, bufferAhead: 5, paused: false, seeking: false, buffering: false, isAd: false};
+    f.controller.adapter.mediaState = () => f.media;
+    f.controller.adapter.setPlaybackOverride = (rate, restoreRate) => {
+        if (rate !== null || overridden) f.media.playbackRate = rate ?? restoreRate;
+        overridden = rate !== null;
+        return true;
+    };
+    f.startLive = () => {
+        f.command("lowLatency", true); f.open({videoId: A, live: true}); f.state(1); f.advance(1);
+        f.setDuration(301); f.advance(1000);
+    };
+    return f;
+}
+
+test("temporary 1.75x boost is exact and restores the selected rate without changing it", () => {
+    const f = nativeFixture();
+    f.command("rate", 1.25); f.open(); f.state(1);
+    f.command("speedBoost", true);
+    assert.equal(f.controller.status().playbackRate, 1.75);
+    assert.equal(f.controller.clockRate(), 1.75, "seek timing uses the actual media speed, not the SDK's cached rate");
+    assert.equal(f.controller.rate, 1.25);
+    f.command("rate", 1.5);
+    assert.equal(f.controller.status().playbackRate, 1.75);
+    f.command("speedBoost", false);
+    assert.equal(f.controller.status().playbackRate, 1.5);
+    f.command("speedBoost", true); f.command("stop"); f.open();
+    assert.equal(f.controller.speedBoost, false);
+    assert.equal(f.controller.status().playbackRate, 1.5);
+});
+
+test("small native live gap uses 1.4x without seeking and returns to normal near live", () => {
+    const f = nativeFixture(3);
+    f.startLive(); f.setDuration(316); f.advance(15000);
+    assert.equal(f.controller.status().playbackRate, 1.4);
+    assert.equal(f.calls.some(c => c[0] === "seek"), false, "native edge wins over an inflated SDK duration gap");
+    f.media.liveGap = 1.2; f.advance(120);
+    assert.equal(f.controller.status().playbackRate, 1.4);
+    f.media.liveGap = 0.9; f.advance(120);
+    assert.equal(f.controller.status().playbackRate, 1);
+    f.media.liveGap = 1.5; f.advance(120);
+    assert.equal(f.controller.status().playbackRate, 1, "hysteresis avoids repeated speed changes at the live edge");
+});
+
+test("a large jump is followed by 1.4x for the delay remaining after the seek lands", () => {
+    const f = nativeFixture(12);
+    f.command("lowLatency", true); f.open({videoId: A, live: true}); f.state(1); f.advance(1);
+    f.setDuration(315); f.advance(15000);
+    assert.deepEqual(f.calls.filter(c => c[0] === "seek"), [["seek", 314]]);
+    assert.equal(f.controller.status().playbackRate, 1);
+    f.media.liveGap = 1.6; f.advance(120);
+    assert.equal(f.controller.status().playbackRate, 1.4, "post-jump correction also handles a sub-two-second remainder");
+    f.media.liveGap = 1; f.advance(120);
+    assert.equal(f.controller.status().playbackRate, 1);
+});
+
+test("automatic speed waits for an outstanding forward seek and backs off on stalls or ads", () => {
+    const f = nativeFixture(12);
+    f.player.seekTo = seconds => f.calls.push(["seek", seconds]);
+    f.command("lowLatency", true); f.open({videoId: A, live: true}); f.state(1); f.advance(1);
+    f.setDuration(315); f.advance(15000); f.advance(120);
+    assert.equal(f.controller.status().playbackRate, 1);
+    f.setPosition(314); f.media.liveGap = 4; f.advance(120);
+    assert.equal(f.controller.status().playbackRate, 1.4);
+    for (const flag of ["buffering", "seeking", "paused", "isAd"]) {
+        f.media[flag] = true; f.advance(120);
+        assert.equal(f.controller.status().playbackRate, 1, flag);
+        f.media[flag] = false; f.advance(120);
+        assert.equal(f.controller.status().playbackRate, 1.4);
+    }
+    f.media.bufferAhead = 0.2; f.advance(120);
+    assert.equal(f.controller.status().playbackRate, 1);
+});
+
+test("manual boost takes priority over catch-up then hands back to catch-up or the saved speed", () => {
+    const f = nativeFixture();
+    f.startLive(); f.command("speedBoost", true); f.advance(120);
+    assert.equal(f.controller.status().playbackRate, 1.75);
+    f.command("speedBoost", false);
+    assert.equal(f.controller.status().playbackRate, 1.4);
+    f.command("speedBoost", true); f.media.liveGap = 0.8; f.advance(120);
+    assert.equal(f.controller.status().playbackRate, 1.75);
+    f.command("speedBoost", false);
+    assert.equal(f.controller.status().playbackRate, 1);
+});
+
+test("rewind, pause and disabling live catch-up immediately restore ordinary playback speed", () => {
+    for (const [action, value] of [["seekBy", -10], ["pause", null], ["lowLatency", false], ["live", false]]) {
+        const f = nativeFixture(); f.startLive();
+        assert.equal(f.controller.status().playbackRate, 1.4);
+        f.command(action, value);
+        assert.equal(f.controller.status().playbackRate, 1, action);
+    }
+    const f = nativeFixture(); f.startLive();
+    f.setPosition(80); f.advance(120);
+    assert.equal(f.controller.followLive, false);
+    assert.equal(f.controller.status().playbackRate, 1);
+});
+
+test("fixed-duration recordings never activate automatic 1.4x even with Live stream selected", () => {
+    const f = nativeFixture(30);
+    f.command("lowLatency", true); f.open({videoId: A, live: true}); f.state(1); f.advance(1); f.advance(30000);
+    assert.equal(f.controller.status().playbackRate, 1);
+    assert.equal(f.calls.some(c => c[0] === "seek"), false);
+});
+
+test("unavailable native bridge never silently rounds 1.4x or leaves the manual speed behind", () => {
+    const f = fixture();
+    f.player.getAvailablePlaybackRates = () => [1, 1.25, 1.5, 1.75, 2];
+    f.command("lowLatency", true); f.open({videoId: A, live: true}); f.state(1); f.advance(1);
+    f.setPosition(298); f.setDuration(301); f.advance(1000);
+    assert.equal(f.controller.status().playbackRate, 1);
+    f.command("speedBoost", true);
+    assert.equal(f.controller.status().playbackRate, 1.75);
+    f.command("speedBoost", false);
+    assert.equal(f.controller.status().playbackRate, 1);
+});
+
 test("default host is privacy-enhanced; preferences apply after player becomes ready", () => {
     const f = fixture();
     f.command("volume", 41); f.command("rate", 1.25); f.command("mute", true);

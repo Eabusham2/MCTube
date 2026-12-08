@@ -7,6 +7,8 @@ SkyTube intentionally has two separate integrations:
 
 The player HTTP service binds **127.0.0.1** on an ephemeral port, uses an unguessable URL path, checks Host and Origin, limits request size and serves a fixed set of embedded resources. It is not a proxy or a general-purpose file server. JavaScript telemetry is not a trusted credential or authorization source. The OAuth callback runs separately, with a random state value and PKCE.
 
+Exact temporary speeds use a native script restricted to HTTPS YouTube embed frames. It accepts rate commands only from the exact loopback parent origin and window; the parent accepts media telemetry only from its current iframe and expected origin. Commands expire after two seconds without renewal and restore the selected speed. This bridge exposes playback rates and media timing only, and adds no browser security flags or account access.
+
 ## MCEF Modern dependency
 
 The pinned MCEF Modern 0.3.3 release passes **`--disable-web-security`** to its shared Chromium process. This is an upstream global setting, visible in [MCEFApiImpl](https://github.com/DimasKama/mcef-modern/blob/1.21.11/src/main/java/net/dimaskama/mcef/impl/MCEFApiImpl.java). Its current public API does not offer SkyTube a separate process or a way to re-enable origin isolation for only one browser. Other mods using that MCEF process share this limitation.

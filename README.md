@@ -50,8 +50,11 @@ Every key can be changed in **Options → Controls → Key Binds → SkyTube**.
 | **H** | Toggle position lock / follow view |
 | **V** | Toggle the sky screen; hidden screen stops playback and audio |
 | **[** / **]** | Decrease / increase playback speed |
+| **G** | Hold for **1.75×**; double-tap to lock **1.75×** on or off |
 
 The popup has **Player**, **Display**, and **Account** pages. It includes Load, provider selection, play/pause, rewind, ad skip, previous/next, shuffle, speed, Go live, Interact, screen toggle, volume, visibility threshold, automatic visibility pause, screen size, cloud opacity, a position-lock toggle, live mode and catch-up. Settings save automatically.
+
+The speed key works with videos and live streams. Two short taps within **300 ms** toggle the boost; a long hold stays momentary. Releasing a momentary boost restores the selected speed, or **1.4×** if live catch-up still needs it. Manual **1.75×** takes priority over automatic catch-up. Menus and loss of focus suspend the boost; an intentional toggle resumes with gameplay and resets when leaving the world.
 
 Rewind, Previous, Next and Go live require the chosen player to finish loading. If you press one of these controls too early, a message says the action did not run and asks you to retry when ready.
 
@@ -87,7 +90,9 @@ Cloud opacity is applied only inside the projected display area, including its c
 
 Playlists have previous/next controls and shuffle on/off. Playlist playback is handled by YouTube; private, restricted, region-blocked or embedding-disabled items can be unavailable. Authentication for account actions does not unlock restricted content in the embedded player.
 
-Enable **Live stream** for a live broadcast; `/live/` URLs enable it automatically. **Catch-up** uses the documented player time and duration to estimate distance from the available live edge, periodically seeks forward when the gap is large, and offers **Go live** for manual recovery. It cannot change the broadcaster's latency mode or guarantee a fixed end-to-end delay. A deliberate rewind suspends automatic catch-up until Go live or catch-up is enabled again. DVR availability and supported speeds depend on the stream.
+Enable **Live stream** for a live broadcast; `/live/` URLs enable it automatically. **Catch-up** uses the media player's available edge, with YouTube's reported duration as a fallback estimate. Small gaps above **2 seconds** use **1.4×** playback until about **1 second** from the available edge. Gaps above **8 seconds** retain the forward jump, limited to once every **15 seconds**; after it lands, any remaining gap above **1.25 seconds** uses **1.4×** until caught up. **Go live** also enables this final speed correction. A small margin near the edge avoids repeatedly switching speeds.
+
+Temporary speeds are applied directly to the embedded media element so **1.4×** is not rounded to an IFrame API preset. The status shows the observed playback speed. Automatic catch-up backs off during buffering, seeking, pauses, ads, or an almost empty buffer, then resumes when playback can support it. A deliberate rewind suspends automatic catch-up until Go live or catch-up is enabled again. Catch-up cannot change the broadcaster's latency mode or remove upstream delay; the target is relative to the newest available video. DVR availability still depends on the stream.
 
 Enable **Live chat** to show YouTube's chat beside the video. Use **Interact** for the sidebar. Reading the embedded chat does not require SkyTube OAuth. Posting through the mod uses the optional account setup below. YouTube may disable chat or impose restrictions on a particular broadcast.
 

@@ -5,6 +5,15 @@ const chat = document.getElementById("chat");
 let active = null;
 let generation = 0;
 let api = null;
+let mediaSample = null;
+const playerOrigins = ["https://www.youtube.com", "https://youtube.com", "https://www.youtube-nocookie.com"];
+
+function playerOrigin(frame) {
+    try {
+        const url = new URL(frame.src);
+        return playerOrigins.includes(url.origin) && url.pathname.startsWith("/embed/") ? url.origin : null;
+    } catch { return null; }
+}
 
 function youtubeApi() {
     if (window.YT?.Player) return Promise.resolve(window.YT);
@@ -54,8 +63,22 @@ const errors = {
 const adapter = {
     now: () => performance.now(),
     playerFocused: () => document.hasFocus() && document.activeElement === video.querySelector("iframe"),
+    mediaState() {
+        const frame = video.querySelector("iframe");
+        return mediaSample && mediaSample.frame === frame && mediaSample.origin === playerOrigin(frame) &&
+            performance.now() - mediaSample.at <= 1500 ? mediaSample.state : null;
+    },
+    setPlaybackOverride(rate, restoreRate) {
+        const frame = video.querySelector("iframe"), origin = playerOrigin(frame);
+        if (!origin || !frame.contentWindow || (rate !== null && (!Number.isFinite(rate) || rate <= 0 || rate > 4)) ||
+                !Number.isFinite(restoreRate) || restoreRate <= 0 || restoreRate > 4) return false;
+        try { frame.contentWindow.postMessage({type: "skytube-playback-rate", rate, restoreRate}, origin); }
+        catch { return false; }
+        return this.mediaState() !== null;
+    },
     destroy() {
         ++generation;
+        mediaSample = null;
         if (active) active.destroy();
         active = null;
         video.querySelector("iframe")?.remove();
@@ -131,8 +154,19 @@ async function sync() {
 sync();
 
 window.addEventListener("message", event => {
-    if (!["https://www.youtube.com", "https://youtube.com", "https://www.youtube-nocookie.com"].includes(event.origin)) return;
-    if (event.source !== video.querySelector("iframe")?.contentWindow || event.data?.type !== "skytube-skip-result") return;
-    controller.message = event.data.clicked === true ? "Clicked YouTube’s Skip Ad button."
-        : "YouTube has no visible Skip Ad button right now.";
+    const frame = video.querySelector("iframe");
+    if (!frame || event.source !== frame.contentWindow || event.origin !== playerOrigin(frame)) return;
+    const data = event.data;
+    if (data?.type === "skytube-media-state") {
+        if (!Number.isFinite(data.playbackRate) || data.playbackRate <= 0 || data.playbackRate > 4 ||
+                (data.liveGap !== null && (!Number.isFinite(data.liveGap) || data.liveGap < 0)) ||
+                !Number.isFinite(data.bufferAhead) || data.bufferAhead < 0 ||
+                [data.paused, data.seeking, data.buffering, data.isAd].some(value => typeof value !== "boolean")) return;
+        const {playbackRate, liveGap, bufferAhead, paused, seeking, buffering, isAd} = data;
+        mediaSample = {frame, origin: event.origin, at: performance.now(),
+            state: {playbackRate, liveGap, bufferAhead, paused, seeking, buffering, isAd}};
+    } else if (data?.type === "skytube-skip-result") {
+        controller.message = data.clicked === true ? "Clicked YouTube’s Skip Ad button."
+            : "YouTube has no visible Skip Ad button right now.";
+    }
 });

@@ -2,6 +2,7 @@ package dev.eyad.skytube.client;
 
 import dev.eyad.skytube.core.LocalChatCommand;
 import dev.eyad.skytube.core.PlaybackController;
+import dev.eyad.skytube.core.SpeedBoostKey;
 import dev.eyad.skytube.core.YouTubeSource;
 import dev.eyad.skytube.web.WebPlayerServer;
 import dev.eyad.skytube.web.YouTubeAccount;
@@ -38,6 +39,7 @@ public final class SkyTubeClient implements ClientModInitializer {
     private final Path configDir = FabricLoader.getInstance().getConfigDir().resolve("skytube");
     private final Path configFile = configDir.resolve("settings.json");
     private final PlaybackController playback = new PlaybackController();
+    private final SpeedBoostKey speedBoostKey = new SpeedBoostKey();
     private ModConfig config;
     private SkyVideoRenderer renderer;
     private BrowserSurface surface;
@@ -50,12 +52,14 @@ public final class SkyTubeClient implements ClientModInitializer {
     private long selectionCommand;
     private String sentProvider;
     private Boolean sentShuffle;
+    private boolean sentSpeedBoost;
     private long manualCommand;
     private long lastTransportNanos;
+    private long nextRateBridgeNanos;
     private boolean inferredLive;
     private String message = "";
     private long messageUntil;
-    private KeyMapping menu, pause, rewind, skipAd, lock, toggle, faster, slower;
+    private KeyMapping menu, pause, rewind, skipAd, lock, toggle, faster, slower, speedBoost;
 
     @Override public void onInitializeClient() {
         instance = this;
@@ -77,6 +81,7 @@ public final class SkyTubeClient implements ClientModInitializer {
         toggle = key("toggle", GLFW.GLFW_KEY_V, category);
         faster = key("faster", GLFW.GLFW_KEY_RIGHT_BRACKET, category);
         slower = key("slower", GLFW.GLFW_KEY_LEFT_BRACKET, category);
+        speedBoost = key("speed_boost", GLFW.GLFW_KEY_G, category);
         ClientTickEvents.END_CLIENT_TICK.register(this::tick);
         ClientSendMessageEvents.ALLOW_COMMAND.register(command -> {
             String prefix = config.chatPrefix;
@@ -101,6 +106,7 @@ public final class SkyTubeClient implements ClientModInitializer {
 
     private void tick(Minecraft client) {
         if (client.level == null) {
+            updateSpeedBoost(client);
             if (worldLoaded) releaseMedia();
             worldLoaded = false;
             return;
@@ -117,7 +123,13 @@ public final class SkyTubeClient implements ClientModInitializer {
         while (toggle.consumeClick()) toggleScreen();
         while (faster.consumeClick()) changeRate(1);
         while (slower.consumeClick()) changeRate(-1);
+        updateSpeedBoost(client);
         if (server == null) return;
+        long nowNanos = System.nanoTime();
+        if (surface != null && surface.browser() != null && nowNanos >= nextRateBridgeNanos) {
+            nextRateBridgeNanos = nowNanos + 1_000_000_000L;
+            PlaybackRateBridge.install(surface.browser());
+        }
         var status = server.status();
         // A native Pause and an iframe Play can both happen between two browser reports.
         if (status.appliedCommand() >= manualCommand) playback.setManualPaused(status.userPaused());
@@ -135,6 +147,23 @@ public final class SkyTubeClient implements ClientModInitializer {
             lastTransportNanos = System.nanoTime();
         }
         sentState = desired;
+    }
+
+    private void updateSpeedBoost(Minecraft client) {
+        int presses = 0;
+        while (speedBoost.consumeClick()) presses++;
+        boolean wasLatched = speedBoostKey.latched();
+        boolean enabled = client.level != null && server != null && loadedSource != null
+                && config.screenOn && client.isWindowActive() && client.screen == null;
+        boolean boosted = speedBoostKey.tick(speedBoost.isDown(), presses, enabled, System.nanoTime() / 1_000_000);
+        if (boosted != sentSpeedBoost) {
+            sentSpeedBoost = boosted;
+            if (server != null) server.command("speedBoost", boosted);
+        }
+        if (wasLatched != speedBoostKey.latched()) {
+            notifyUser("1.75× speed boost " + (speedBoostKey.latched() ? "locked on. Double-tap the speed key to turn it off."
+                    : "off."));
+        }
     }
 
     public void load(String url) { load(url, true); }
@@ -197,6 +226,7 @@ public final class SkyTubeClient implements ClientModInitializer {
             sentProvider = config.provider;
         }
         server.command("rate", config.playbackRate);
+        server.command("speedBoost", sentSpeedBoost);
         server.command("volume", Math.round(config.volume * 100));
         if (sentShuffle == null || sentShuffle != config.shuffle) {
             selectionCommand = Math.max(selectionCommand, server.command("shuffle", config.shuffle));
@@ -296,6 +326,9 @@ public final class SkyTubeClient implements ClientModInitializer {
                 renderer.visibleFraction() * 100, threshold, server.status().playbackRate());
     }
     private void releaseMedia() {
+        speedBoostKey.reset();
+        sentSpeedBoost = false;
+        nextRateBridgeNanos = 0;
         if (surface != null) { surface.close(); surface = null; }
         if (server != null) { server.close(); server = null; }
         loadedSource = null;

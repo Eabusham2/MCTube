@@ -7,5 +7,6 @@
   "key.skytube.lock": "Toggle position lock / follow view",
   "key.skytube.toggle": "Show / hide sky screen",
   "key.skytube.faster": "Increase playback speed",
-  "key.skytube.slower": "Decrease playback speed"
+  "key.skytube.slower": "Decrease playback speed",
+  "key.skytube.speed_boost": "1.75× speed (hold / double-tap to toggle)"
 }
