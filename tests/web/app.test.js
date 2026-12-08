@@ -4,7 +4,7 @@ const test = require("node:test");
 const vm = require("node:vm");
 const {readFileSync} = require("node:fs");
 const path = require("node:path");
-const web = path.resolve(__dirname, "../../src/main/resources/assets/skytube/web");
+const web = path.resolve(__dirname, "../../src/main/resources/assets/mctube/web");
 const settle = () => new Promise(setImmediate);
 
 class Element {
@@ -110,12 +110,12 @@ test("native media telemetry is scoped to the current iframe and expires before 
     await settle();
     const adapter = vm.runInContext("adapter", ctx), frame = nodes.video.querySelector("iframe");
     const origin = new URL(frame.src).origin;
-    const state = {type: "skytube-media-state", playbackRate: 1.4, liveGap: 8, bufferAhead: 6,
+    const state = {type: "mctube-media-state", playbackRate: 1.4, liveGap: 8, bufferAhead: 6,
         paused: false, seeking: false, buffering: false, isAd: false};
     const send = changes => emit("message", {source: frame.contentWindow, origin, data: state, ...changes});
     assert.equal(adapter.setPlaybackOverride(1.4, 1), false);
     assert.equal(frame.contentWindow.messages.at(-1).origin, origin);
-    assert.deepEqual({...frame.contentWindow.messages.at(-1).data}, {type: "skytube-playback-rate", rate: 1.4, restoreRate: 1});
+    assert.deepEqual({...frame.contentWindow.messages.at(-1).data}, {type: "mctube-playback-rate", rate: 1.4, restoreRate: 1});
     send({origin: "https://www.youtube.com"});
     send({source: {}});
     send({data: {...state, playbackRate: "1.4"}});

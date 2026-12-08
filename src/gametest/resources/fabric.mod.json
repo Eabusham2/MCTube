@@ -1,17 +1,17 @@
 {
   "schemaVersion": 1,
-  "id": "skytube-smoke",
+  "id": "mctube-smoke",
   "version": "1.0.0",
-  "name": "SkyTube client smoke test",
+  "name": "MCTube client smoke test",
   "environment": "client",
   "entrypoints": {
     "fabric-client-gametest": [
-      "dev.eyad.skytube.test.SkyTubeSmokeTest",
-      "dev.eyad.skytube.test.YouTubeNetworkSmokeTest"
+      "dev.eyad.mctube.test.MCTubeSmokeTest",
+      "dev.eyad.mctube.test.YouTubeNetworkSmokeTest"
     ]
   },
   "depends": {
-    "skytube": "*",
+    "mctube": "*",
     "fabric-client-gametest-api-v1": "*"
   }
 }

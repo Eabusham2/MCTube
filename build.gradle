@@ -2,9 +2,9 @@ plugins {
     id 'fabric-loom' version "${loom_version}"
 }
 
-group = 'dev.eyad.skytube'
+group = 'dev.eyad.mctube'
 version = mod_version
-base.archivesName = "skytube-fabric-${minecraft_version}"
+base.archivesName = "mctube-fabric-${minecraft_version}"
 
 repositories {
     mavenCentral()
@@ -56,7 +56,7 @@ processResources {
 }
 
 jar {
-    from('LICENSE') { rename { 'LICENSE_SkyTube' } }
+    from('LICENSE') { rename { 'LICENSE_MCTube' } }
 }
 
 tasks.withType(AbstractArchiveTask).configureEach {
@@ -69,30 +69,30 @@ test {
 }
 
 loom.mods {
-    skytube { sourceSet sourceSets.main }
+    mctube { sourceSet sourceSets.main }
 }
 
 fabricApi {
     configureTests {
         createSourceSet = true
-        modId = 'skytube-smoke'
+        modId = 'mctube-smoke'
         enableGameTests = false
         enableClientGameTests = true
     }
 }
 
 loom.runs.clientGameTest {
-    property 'fabric.client.gametest.modid', 'skytube-smoke'
+    property 'fabric.client.gametest.modid', 'mctube-smoke'
     if (providers.gradleProperty('smokeTextureOnly').map { it.toBoolean() }.getOrElse(false)) {
-        property 'skytube.smoke.textureOnly', 'true'
+        property 'mctube.smoke.textureOnly', 'true'
     }
     if (providers.gradleProperty('smokeYouTube').map { it.toBoolean() }.getOrElse(false)) {
         def video = providers.gradleProperty('smokeYouTubeVideo').getOrElse('M7lc1UVf-VE')
         if (!(video ==~ /[A-Za-z0-9_-]{11}/)) {
             throw new GradleException('smokeYouTubeVideo must be an 11-character YouTube video ID.')
         }
-        property 'skytube.smoke.youtube', 'true'
-        property 'skytube.smoke.youtube.video', video
+        property 'mctube.smoke.youtube', 'true'
+        property 'mctube.smoke.youtube.video', video
     }
 }
 

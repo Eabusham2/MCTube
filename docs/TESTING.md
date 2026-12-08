@@ -16,7 +16,7 @@ On Windows use `gradlew.bat build`. The explicit Node path avoids discovering Ja
 | --- | --- |
 | Java core | Source parsing, settings, size-aware horizon limits, anchoring, visibility, threshold boundaries, automatic-pause override, debounce, manual pause and screen power |
 | Projection properties | Deterministic frustum-clipping and perspective-silhouette comparisons, including near-plane and behind-camera cases |
-| Configuration | Disk roundtrip, legacy following-mode migration, saved lock/automatic-pause choices, clamping, missing/corrupt files, invalid-file backup and saved screen-off state |
+| Configuration | Disk roundtrip, legacy following-mode migration, saved sky lock/automatic-pause choices, independent screen defaults, normalized surface anchors and dimension persistence, clamping, missing/corrupt files, invalid-file backup and saved master-off state |
 | Loopback bridge | Actual HTTP requests, bounded input, Host/Origin checks, command ordering, acknowledgments and current-selection validation |
 | OAuth and Data API fixtures | Local callback, PKCE/state, consent cancellation, rating/comment/chat request payloads, token handling and sign-out |
 | Browser player | Readiness, pause/mute, rewind, rate support, playlists, shuffle, provider changes, delayed metadata and live catch-up |
@@ -27,11 +27,15 @@ The browser tests execute the shipped JavaScript against iframe and DOM fixtures
 
 ## Native Minecraft and MCEF
 
-The separate `src/gametest` mod launches Minecraft 1.21.11, prepares a singleplayer world and opens the actual controls. It initializes MCEF Modern and loads a local two-color HTML page. Framebuffer assertions cover the sky screen under Fast and Fancy clouds, screen power, position lock/follow view, terrain and entity occlusion, lava and water. The fixture also exercises menu navigation, widget bounds, Account draft resizing, command-suggestion privacy and browser cleanup on world exit.
+The separate `src/gametest` mod launches Minecraft 1.21.11, prepares a singleplayer world and opens the actual controls. It initializes MCEF Modern and loads a local two-color HTML page. Framebuffer assertions cover the sky screen under Fast and Fancy clouds, screen power, position lock/follow view, terrain and entity occlusion, lava and water. The fixture also exercises all four menu pages, including Screens, widget bounds at 320×240, Account draft resizing, command-suggestion privacy and browser cleanup on world exit.
 
 Playback bridge assertions check the exact 90% boundary and adjusted thresholds, manual-pause persistence, focus and covering menus, mute/pause, loading-control feedback and rapid ready-player commands. Actual slider clicks must save the displayed 0%, 90% and 100% values where applicable.
 
 An equipped Elytra flight at high altitude checks the entire bottom edge against the projected horizon at 15°, 54° and 110° widths. Repeated physical H inputs toggle locking and following, including locking a new direction after unlocking. G and K must not change placement. The single Display button exercises both states. Looking down until the video leaves the viewport must pause and mute by default. Turning off automatic visibility pause must allow playback at 0% visibility while U, V, focus, covering menus and world-exit cleanup retain their behavior.
+
+MCTube 1.1.0 appends `SurfaceScreenChecks` after those original sky checks. It creates a separate real floor and wall, uses the Screens switches, and exercises physical H/V/B input. Assertions check captured floor/wall positions and normals, H capturing a new wall with both views on while leaving the sky lock unchanged, fixed placement after looking away, the shared browser instance, master versus individual power, and shared playback visibility. Floor and wall screenshots isolate the surface view and must contain both colors from the same browser fixture. The checks also exercise the Surface Unlock button and restore default screen settings and HUD state in cleanup. A successful graphical test run establishes their result for a release.
+
+The surface fixture covers basic floor/wall rendering and screen selection. Complex wrapping around stairs/corners, arbitrary modded block shapes, camera-facing tilt across different camera angles, and transitions between dimensions should also be checked in the actual scenes where they will be used. The common 90% threshold remains covered by the original sky/bridge checks; the additional surface fixture uses a lower threshold to isolate routing between the two views.
 
 On Linux with Xvfb, GTK, OpenGL and Chromium's platform libraries installed:
 
@@ -43,9 +47,9 @@ Logs and screenshots are under `build/run/clientGameTest/`. CI uploads them with
 
 If native Chromium cannot start in a restricted development environment, `-PsmokeTextureOnly=true` substitutes a test texture. That checks rendering but does not validate MCEF. CI and release gates always use native MCEF.
 
-## Cloud shader pixels
+## Shader linking and cloud pixels
 
-The standalone Linux EGL test links SkyTube shaders with Minecraft's shader stages and includes, then checks color and depth at 0%, 50% and 100% cloud opacity. Pixels outside the screen must retain vanilla cloud output. It needs Python 3, libEGL, libGL and desktop OpenGL 3.3 or later; Mesa software rendering is supported.
+The standalone Linux EGL test links MCTube shaders with Minecraft's shader stages and includes, including the new surface vertex shader with Minecraft's texture fragment shader. It then checks color and depth at 0%, 50% and 100% cloud opacity. Pixels outside the sky screen must retain vanilla cloud output. Surface shader linking checks program compatibility; actual floor/wall framebuffer coverage belongs to the native graphical fixture above. This test needs Python 3, libEGL, libGL and desktop OpenGL 3.3 or later; Mesa software rendering is supported.
 
 ```bash
 python3 tests/render/cloud_mask_smoke.py --client-jar /path/to/minecraft-1.21.11-client.jar
@@ -74,6 +78,6 @@ This external-service check defaults to off because YouTube may challenge hosted
 2. The native Minecraft/MCEF job runs the graphical fixture. Optional `youtube` adds the external playback and fresh-report checks. Optional `macos` adds compilation and unit tests.
 3. After all required and selected checks pass, a new `mod_version` on `main` is tagged and released with the tested Linux JARs and SHA-256 checksums. Branch pushes and pull requests test without publishing. Manual publication requires `publish` on `main`.
 
-The release job verifies the tested commit and immutable tag. It never replaces a published version with different assets. See [release instructions](../README.md#build-and-verify) and [workflow runs](https://github.com/Eabusham2/SkyTube/actions/workflows/build.yml).
+The release job verifies the tested commit and immutable tag. It never replaces a published version with different assets. See [release instructions](../README.md#build-and-verify) and [workflow runs](https://github.com/Eabusham2/MCTube/actions/workflows/build.yml).
 
 Native graphical coverage is Linux/Mesa. Compilation on Windows or macOS does not validate those platforms' GPUs, audio devices or credential vaults. The local browser fixture does not establish actual YouTube decoding or audible output. Real served ads, live DVR/chat, Google consent, public account actions and third-party rendering mods require testing in their actual environments.

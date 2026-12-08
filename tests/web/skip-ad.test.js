@@ -4,7 +4,7 @@ const fs = require("node:fs");
 const path = require("node:path");
 const vm = require("node:vm");
 const test = require("node:test");
-const script = fs.readFileSync(path.resolve(__dirname, "../../src/main/resources/assets/skytube/web/skip-ad.js"), "utf8");
+const script = fs.readFileSync(path.resolve(__dirname, "../../src/main/resources/assets/mctube/web/skip-ad.js"), "utf8");
 
 function simulate({origin = "https://www.youtube-nocookie.com", pathname = "/embed/M7lc1UVf-VE",
     ads = true, visible = true, disabled = false, obstructed = false, hiddenParent = false, width = 100} = {}) {

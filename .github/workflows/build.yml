@@ -69,12 +69,12 @@ jobs:
           meta='[a-zA-Z0-9-]+'
           semver="^$number\.$number\.$number(-$pre(\.$pre)*)?(\+$meta(\.$meta)*)?$"
           [[ "$version" =~ $semver ]] || { echo "Invalid semantic mod_version: $version" >&2; exit 1; }
-          base="skytube-fabric-$mc-$version"
+          base="mctube-fabric-$mc-$version"
           cd build/libs
           unzip -tq "$base.jar"
           unzip -tq "$base-sources.jar"
           unzip -p "$base.jar" fabric.mod.json | jq -e --arg v "$version" --arg mc "~$mc" \
-            '.id == "skytube" and .version == $v and .environment == "client" and .depends.minecraft == $mc'
+            '.id == "mctube" and .version == $v and .environment == "client" and .depends.minecraft == $mc'
           sha256sum "$base.jar" "$base-sources.jar" > SHA256SUMS.txt
           sha256sum --check --strict SHA256SUMS.txt
           echo "base=$base" >> "$GITHUB_OUTPUT"
@@ -124,8 +124,8 @@ jobs:
         env:
           SMOKE_YOUTUBE: ${{ inputs.youtube || false }}
           SMOKE_YOUTUBE_VIDEO: ${{ inputs.video }}
-          SKYTUBE_PLAYBACK_RUN: ${{ steps.evidence.outputs.token }}
-          SKYTUBE_PLAYBACK_COMMIT: ${{ github.sha }}
+          MCTUBE_PLAYBACK_RUN: ${{ steps.evidence.outputs.token }}
+          MCTUBE_PLAYBACK_COMMIT: ${{ github.sha }}
         run: xvfb-run -a -s '-screen 0 1280x720x24' ./gradlew --stacktrace -PsmokeTextureOnly=false "-PsmokeYouTube=$SMOKE_YOUTUBE" "-PsmokeYouTubeVideo=$SMOKE_YOUTUBE_VIDEO" runClientGameTest
       - name: Check cloud mask pixels against the Minecraft client shaders
         run: |
@@ -175,7 +175,7 @@ jobs:
       ((inputs.youtube && needs.verify-playback.result == 'success') || (!inputs.youtube && needs.verify-playback.result == 'skipped'))
     runs-on: ubuntu-latest
     concurrency:
-      group: skytube-publish-main
+      group: mctube-publish-main
       cancel-in-progress: false
     permissions:
       contents: write
@@ -200,7 +200,7 @@ jobs:
           version=$(sed -n 's/^mod_version=//p' gradle.properties)
           tag="v$version"
           mc=$(sed -n 's/^minecraft_version=//p' gradle.properties)
-          base="skytube-fabric-$mc-$version"
+          base="mctube-fabric-$mc-$version"
           test "$(git rev-parse HEAD)" = "$GITHUB_SHA"
           cd assets
           sha256sum --check --strict SHA256SUMS.txt
@@ -253,7 +253,7 @@ jobs:
             exit 0
           fi
           if [[ "$state" == absent ]]; then
-            flags=(--draft --verify-tag --target "$GITHUB_SHA" --generate-notes --title "SkyTube $tag")
+            flags=(--draft --verify-tag --target "$GITHUB_SHA" --generate-notes --title "MCTube $tag")
             if [[ "${version%%+*}" == *-* ]]; then flags+=(--prerelease); fi
             gh release create "$tag" "${flags[@]}"
           fi
@@ -294,7 +294,7 @@ jobs:
           modrinth-id: ${{ vars.MODRINTH_ID }}
           modrinth-token: ${{ secrets.MODRINTH_TOKEN }}
           files: assets/!(*-sources).jar
-          name: SkyTube ${{ steps.publish.outputs.tag }}
+          name: MCTube ${{ steps.publish.outputs.tag }}
           loaders: fabric
           game-versions: 1.21.11
           java: 21
@@ -309,7 +309,7 @@ jobs:
           curseforge-id: ${{ vars.CURSEFORGE_ID }}
           curseforge-token: ${{ secrets.CURSEFORGE_TOKEN }}
           files: assets/!(*-sources).jar
-          name: SkyTube ${{ steps.publish.outputs.tag }}
+          name: MCTube ${{ steps.publish.outputs.tag }}
           loaders: fabric
           game-versions: 1.21.11
           java: 21

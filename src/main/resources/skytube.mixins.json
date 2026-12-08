@@ -1,7 +1,0 @@
-{
-  "required": true,
-  "package": "dev.eyad.skytube.mixin",
-  "compatibilityLevel": "JAVA_21",
-  "client": ["CloudRendererMixin", "LevelRendererMixin", "ClientSuggestionProviderMixin"],
-  "injectors": {"defaultRequire": 1}
-}

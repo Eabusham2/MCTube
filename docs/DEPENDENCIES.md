@@ -1,6 +1,6 @@
 # Dependencies and build inputs
 
-SkyTube targets Minecraft Java Edition 1.21.11 and Java 21. Its Gradle build uses Mojang’s official class and method names for development. Loom remaps the release JAR to Fabric’s intermediary names.
+MCTube 1.1.0 targets Minecraft Java Edition 1.21.11 and Java 21. Its Gradle build uses Mojang’s official class and method names for development. Loom remaps the release JAR to Fabric’s intermediary names. The additional surface screen reuses the existing MCEF browser and texture; it adds no separate browser or runtime dependency.
 
 | Component | Build pin | Role |
 | --- | --- | --- |
@@ -13,7 +13,7 @@ SkyTube targets Minecraft Java Edition 1.21.11 and Java 21. Its Gradle build use
 | Gradle | 9.2.1 | Build and wrapper |
 | JUnit Jupiter | 5.12.2 | Java tests |
 
-Install Fabric Loader, Fabric API, and MCEF Modern separately. MCEF packages JCEF API and JCEFMaven inside its mod JAR. On first use MCEF downloads Chromium native files for the operating system. The release workflow distributes SkyTube and its own source JAR. SkyTube’s MIT license applies to its original code. MCEF Modern is licensed under LGPL-2.1-only and is resolved from the publisher’s Maven repository as an external dependency. The Gradle wrapper includes its Apache License 2.0.
+Install Fabric Loader, Fabric API, and MCEF Modern separately. MCEF packages JCEF API and JCEFMaven inside its mod JAR. On first use MCEF downloads Chromium native files for the operating system. The release workflow distributes MCTube and its own source JAR. MCTube’s MIT license applies to its original code. MCEF Modern is licensed under LGPL-2.1-only and is resolved from the publisher’s Maven repository as an external dependency. The Gradle wrapper includes its Apache License 2.0.
 
 - [Minecraft 1.21.11 Fabric porting notes](https://fabricmc.net/2025/12/05/12111.html)
 - [Fabric API on Fabric Maven](https://maven.fabricmc.net/net/fabricmc/fabric-api/fabric-api/0.141.6+1.21.11/)

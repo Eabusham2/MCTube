@@ -4,7 +4,7 @@ const test = require("node:test");
 const vm = require("node:vm");
 const {readFileSync} = require("node:fs");
 const path = require("node:path");
-const script = readFileSync(path.resolve(__dirname, "../../src/main/resources/assets/skytube/web/playback-rate.js"), "utf8");
+const script = readFileSync(path.resolve(__dirname, "../../src/main/resources/assets/mctube/web/playback-rate.js"), "utf8");
 const ranges = values => ({length: values.length, start: i => values[i][0], end: i => values[i][1]});
 
 function media(initialRate = 1.25) {
@@ -33,7 +33,7 @@ function frame(options = {}) {
         replace: value => { current = value; }, ad: value => { ad = value; }, now: value => { clock = value; },
         tick: () => timers.forEach(timer => timer.fn()),
         send: (rate, restoreRate = 1.25, changes = {}) => listeners.forEach(fn => fn({origin, source: parent,
-            data: {type: "skytube-playback-rate", rate, restoreRate}, ...changes}))};
+            data: {type: "mctube-playback-rate", rate, restoreRate}, ...changes}))};
 }
 
 test("bridge installs once and ignores untrusted commands without changing normal playback", () => {
@@ -102,7 +102,7 @@ test("ads do not receive overrides and replacing the media element releases the 
 
 test("telemetry measures the seekable edge and only the buffer range containing playback", () => {
     const f = frame(), v = f.video();
-    assert.deepEqual({...f.messages.at(-1).data}, {type: "skytube-media-state", playbackRate: 1.25,
+    assert.deepEqual({...f.messages.at(-1).data}, {type: "mctube-media-state", playbackRate: 1.25,
         liveGap: 12, bufferAhead: 6, paused: false, seeking: false, buffering: false, isAd: false});
     assert.equal(f.messages.at(-1).origin, "http://127.0.0.1:34567");
     v.currentTime = 107; v.readyState = 2; v.seeking = true;

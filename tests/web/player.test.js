@@ -1,7 +1,7 @@
 "use strict";
 const assert = require("node:assert/strict");
 const test = require("node:test");
-const {SkyTubePlayer} = require("../../src/main/resources/assets/skytube/web/player.js");
+const {MCTubePlayer} = require("../../src/main/resources/assets/mctube/web/player.js");
 
 const A = "M7lc1UVf-VE", B = "abcdefghijk";
 function fixture() {
@@ -29,7 +29,7 @@ function fixture() {
         loadPlaylist(value) { calls.push(["loadPlaylist", value]); index = value.index; },
         cuePlaylist(value, i) { calls.push(["cuePlaylist", value, i]); index = i ?? value.index; }
     };
-    const controller = new SkyTubePlayer({
+    const controller = new MCTubePlayer({
         now: () => time,
         playerFocused: () => focused,
         destroy() {},

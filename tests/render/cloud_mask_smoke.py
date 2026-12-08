@@ -163,7 +163,7 @@ void main() {
     gl.function("glClearColor", None, FLOAT, FLOAT, FLOAT, FLOAT)(0, 0, 1, 1)
     edges = [1, 0, .5, 0, -1, 0, .5, 0, 0, 1, .5, 0, 0, -1, .5, 0] + [0] * 24
     for opacity in (0, .5, 1):
-        gl.uniform_block(program, "SkyTubeMask", 1, [2 / SIZE, 2 / SIZE, opacity, 4] + edges)
+        gl.uniform_block(program, "MCTubeMask", 1, [2 / SIZE, 2 / SIZE, opacity, 4] + edges)
         gl.function("glClear", None, UINT)(0x4000 | 0x0100)
         gl.function("glDrawArrays", None, UINT, INT, INT)(4, 0, 3)  # GL_TRIANGLES
         inside = gl.pixel(SIZE // 2, SIZE // 2)
@@ -180,17 +180,20 @@ def main():
     parser = argparse.ArgumentParser(description=__doc__)
     parser.add_argument("--client-jar", required=True, type=Path)
     args = parser.parse_args()
-    shader_dir = Path(__file__).resolve().parents[2] / "src/main/resources/assets/skytube/shaders/core"
+    shader_dir = Path(__file__).resolve().parents[2] / "src/main/resources/assets/mctube/shaders/core"
     gl = Graphics()
     with zipfile.ZipFile(args.client_jar) as client_jar:
         fragment = shader_source((shader_dir / "masked_clouds.fsh").read_text(), client_jar)
         vanilla_vertex = client_jar.read("assets/minecraft/shaders/core/rendertype_clouds.vsh").decode()
         gl.link(shader_source(vanilla_vertex, client_jar), fragment)
-        print("Linked the vanilla cloud vertex shader and SkyTube cloud fragment shader.")
+        print("Linked the vanilla cloud vertex shader and MCTube cloud fragment shader.")
         sky_vertex = shader_source((shader_dir / "sky_video.vsh").read_text(), client_jar)
         sky_fragment = client_jar.read("assets/minecraft/shaders/core/position_tex_color.fsh").decode()
         gl.link(sky_vertex, shader_source(sky_fragment, client_jar))
-        print("Linked the SkyTube video vertex shader and vanilla texture/color fragment shader.")
+        print("Linked the MCTube video vertex shader and vanilla texture/color fragment shader.")
+        surface_vertex = shader_source((shader_dir / "surface_video.vsh").read_text(), client_jar)
+        gl.link(surface_vertex, shader_source(sky_fragment, client_jar))
+        print("Linked the MCTube surface vertex shader and vanilla texture/color fragment shader.")
     check_pixels(gl, fragment)
 
 

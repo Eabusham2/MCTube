@@ -1,20 +1,21 @@
 {
   "schemaVersion": 1,
-  "id": "skytube",
+  "id": "mctube",
+  "provides": ["skytube"],
   "version": "${version}",
-  "name": "SkyTube",
-  "description": "A YouTube cinema in your Minecraft sky, with visibility-aware playback, playlists, live chat and hotkeys.",
+  "name": "MCTube",
+  "description": "A YouTube cinema in your Minecraft sky or on nearby surfaces, with visibility-aware playback, playlists, live chat and hotkeys.",
   "authors": ["Eyad (Eabusham2)"],
   "contact": {
-    "homepage": "https://github.com/Eabusham2/SkyTube",
-    "sources": "https://github.com/Eabusham2/SkyTube",
-    "issues": "https://github.com/Eabusham2/SkyTube/issues"
+    "homepage": "https://github.com/Eabusham2/MCTube",
+    "sources": "https://github.com/Eabusham2/MCTube",
+    "issues": "https://github.com/Eabusham2/MCTube/issues"
   },
   "license": "MIT",
-  "icon": "assets/skytube/icon.png",
+  "icon": "assets/mctube/icon.png",
   "environment": "client",
-  "entrypoints": {"client": ["dev.eyad.skytube.client.SkyTubeClient"]},
-  "mixins": ["skytube.mixins.json"],
+  "entrypoints": {"client": ["dev.eyad.mctube.client.MCTubeClient"]},
+  "mixins": ["mctube.mixins.json"],
   "depends": {
     "fabricloader": ">=${loader_version}",
     "minecraft": "~${minecraft_version}",

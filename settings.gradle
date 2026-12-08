@@ -6,4 +6,4 @@ pluginManagement {
     }
 }
 
-rootProject.name = 'skytube'
+rootProject.name = 'mctube'
