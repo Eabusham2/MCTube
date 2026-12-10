@@ -10,9 +10,9 @@ Paste a video, live stream or playlist and watch it on a screen in the sky, on a
 
 | The screen in the sky | Flying with an elytra |
 |---|---|
-| ![](docs/images/screen-in-the-sky.png) | ![](docs/images/flying-with-elytra.png) |
+| ![A video on the sky screen above the horizon](docs/images/screen-in-the-sky.png) | ![The sky screen while flying with an elytra](docs/images/flying-with-elytra.png) |
 | **Player menu** | **Display menu** |
-| ![](docs/images/player-menu.png) | ![](docs/images/display-menu.png) |
+| ![The Player page of the MCTube menu](docs/images/player-menu.png) | ![The Display page of the MCTube menu](docs/images/display-menu.png) |
 
 <sub>The sky screen and menus, shown with a test pattern.</sub>
 
