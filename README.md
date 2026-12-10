@@ -4,7 +4,7 @@
 
 **YouTube in the sky, on the floor, or on a wall.** Client-side Fabric mod for **Minecraft Java 1.21.11**.
 
-Paste a video, live stream or playlist and watch it on a screen in the sky, on a surface screen on the floor or a wall, or both. Both views share one player, playback position and audio. The sky screen follows your view and stops above the horizon when you look down; the surface screen follows the floor or locks to a nearby block face. Playback pauses when neither screen is at least **90% visible** (adjustable, or off). MCTube was previously called SkyTube.
+Paste a video, live stream or playlist and watch it on a screen in the sky, on a surface screen on the floor or a wall, or both. Both views share one player, playback position and audio. The sky screen follows your view and stops above the horizon when you look down; the surface screen follows the floor or locks to a nearby block face. Playback and audio pause when neither screen is at least **90% visible**. The threshold, automatic visibility pause and sky cloud opacity are configurable. MCTube was previously called SkyTube.
 
 [Download releases](https://github.com/Eabusham2/MCTube/releases) · [Report an issue](https://github.com/Eabusham2/MCTube/issues) · [Account setup](docs/ACCOUNT_SETUP.md)
 
@@ -22,7 +22,7 @@ Paste a video, live stream or playlist and watch it on a screen in the sky, on a
 2. Add these separate dependencies to that instance's `mods` folder:
    - [Fabric API for 1.21.11](https://modrinth.com/mod/fabric-api/versions?g=1.21.11), **0.141.6+1.21.11 or newer**.
    - [MCEF Modern 0.3.3+mc1.21.11.jcef146.0.10](https://modrinth.com/mod/mcef-modern/version/NfheQM6w). Use **MCEF Modern**, not the legacy MCEF mod.
-3. Download `mctube-fabric-1.21.11-<version>.jar` from the [latest release](https://github.com/Eabusham2/MCTube/releases/latest) and put it in the same `mods` folder. (The `-sources.jar` is for developers.)
+3. Download the normal `mctube-fabric-1.21.11-<version>.jar` from the [latest release](https://github.com/Eabusham2/MCTube/releases/latest) and put it in the same `mods` folder. The `-sources.jar` is for developers. The release workflow publishes only after the required checks pass.
 4. Start the game and enter a world. Press **Y**.
 
 The first video initializes MCEF asynchronously and may download its Chromium native bundle. MCTube displays initialization progress. The game and the browser need internet access. This is a client mod: a server does not need to install it, and other players do not see your screen or hear its audio.
@@ -31,7 +31,7 @@ The first video initializes MCEF asynchronously and may download its Chromium na
 
 Replace the old `skytube-fabric-...jar` in your `mods` folder with the MCTube JAR. **Install only one of them**, along with the existing Fabric API and MCEF Modern dependencies.
 
-Your playback preferences, master on/off state, sky placement, account connection and key assignments carry over. The surface screen starts **off**, so upgrading doesn't add a second screen.
+Existing playback preferences, the saved master on/off state, sky placement and stored account connection are retained from the active folder selected below. Custom key assignments are preserved. New surface settings start with **Surface off**, so upgrading does not add a second visible screen automatically. The existing one-time placement migration for very old SkyTube settings remains unchanged.
 
 MCTube chooses its settings and account folder as follows:
 
@@ -159,22 +159,28 @@ Google account actions require a **Desktop OAuth client JSON** from your own Goo
 
 Refresh tokens use Windows DPAPI, macOS Keychain or Linux Secret Service when available; otherwise the connection lasts for the game session. Ordinary configuration is `settings.json` in the active `config/mctube` or retained `config/skytube` folder; see [upgrading](#upgrading-from-skytube). **Account setup** opens that exact folder. Do not share your OAuth file or account data.
 
-## Build
+## Build and verify
 
-With JDK 21:
+Use a JDK 21 installation:
 
 ```bash
 ./gradlew build
 node --test tests/web/*.test.js
 ```
 
-On Windows, use `gradlew.bat build`. The JARs are written to `build/libs/`. Dependency versions are listed in [DEPENDENCIES.md](docs/DEPENDENCIES.md) and the test commands in [TESTING.md](docs/TESTING.md). When `mod_version` in `gradle.properties` changes on `main`, GitHub Actions tests, builds and publishes the release.
+On Windows, use `gradlew.bat build`. Production and source JARs are written to `build/libs/`. The Gradle wrapper pins its distribution checksum. Exact dependency versions and upstream provenance are in [DEPENDENCIES.md](docs/DEPENDENCIES.md).
+
+The single [**Build, test and release** workflow](.github/workflows/build.yml) runs Java and JavaScript tests and builds remapped JARs on **Linux and Windows**. It also runs the actual Minecraft/MCEF graphical fixture, cloud-shader pixel checks, and release-archive validation. See [TESTING.md](docs/TESTING.md) for commands and test scope.
+
+To release, change `mod_version` in `gradle.properties` to a new version and push the commit to `main`. After every required job succeeds, that same workflow creates the matching `v<version>` tag and publishes the tested JAR, source JAR, and `SHA256SUMS.txt`. No separate tag push or release workflow is needed. Ordinary branch pushes and pull requests run the checks without publishing; a main commit with an already published version leaves that release unchanged.
+
+Manual runs offer optional **macos** compilation/tests and a real **youtube** playback check with a selectable **video** ID. Both default to off. Enable **publish** on a manual `main` run to release after its checks, including any optional checks you selected. The release job verifies the tested commit and tag before publication and never replaces a published version with different files.
 
 ## Troubleshooting
 
 - **Nothing happens after Load:** open Interact. A consent screen or browser autoplay restriction may require one click. Initialization progress and player errors are shown in the popup.
 - **Error 101 / 150:** YouTube refused embedded playback. Open Interact to read its message; an embedding restriction or a YouTube verification requirement may apply.
-- **YouTube asks you to confirm you are not a bot:** this is a YouTube challenge; complete it in Interact.
+- **YouTube asks you to confirm you are not a bot:** this is a YouTube challenge; complete it in Interact. It can also affect hosted CI runners, where the optional network playback check reports it as a failure, not a successful playback test.
 - **Error 153:** YouTube did not accept the playback context. MCTube uses a real loopback HTTP page, iframe origin and referrer; check proxies or privacy filters that strip these headers.
 - **Video is paused while the menu is open:** that menu covers the video. Close it or use Interact.
 - **The surface screen is missing:** check Master screens and Surface on the Screens page. An unlocked screen needs a floor ahead; a locked screen needs its saved dimension. Reset surface restores the default following placement.
@@ -186,3 +192,12 @@ On Windows, use `gradlew.bat build`. The JARs are written to `build/libs/`. Depe
 MCTube is not affiliated with Mojang, Microsoft, Google or YouTube. Its own code is MIT licensed. MCEF Modern and Chromium remain separate dependencies under their respective licenses.
 
 The pinned MCEF release starts Chromium with web security disabled globally. MCTube keeps OAuth credentials and account actions outside that browser; see [the browser trust boundary](docs/SECURITY.md) before using it with other browser mods.
+
+## Search keywords (ignore)
+
+`mctube`, `minecraft`, `minecraft-java`, `minecraft-1-21-11`, `fabric`, `fabric-mod`,
+`client-side`, `youtube`, `video-player`, `sky-screen`, `surface-screen`, `floor-screen`, `wall-screen`, `live-stream-playback`, `playlists`,
+`live-chat`, `video-controls`, `visibility-pause`, `position-lock`, `cloud-opacity`, `playback-speed`,
+`rewind`, `volume-control`, `mcef-modern`, `chromium`, `browser-player`, `youtube-iframe-api`,
+`youtube-data-api`, `oauth`, `desktop-oauth`, `loopback-http`, `java`, `java-21`,
+`javascript`, `gradle`, `fabric-api`, `captions`, `configurable-hotkeys`, `client-rendering`
