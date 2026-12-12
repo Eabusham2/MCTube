@@ -296,7 +296,7 @@ public final class MCTubeClient implements ClientModInitializer {
     }
     public void toggleLock() {
         var camera = Minecraft.getInstance().gameRenderer.getMainCamera();
-        config.setFollowView(!config.followView, camera.yRot(), camera.xRot());
+        config.setFollowView(!config.followView, camera.yRot(), camera.xRot(), renderer.horizonDip());
         save();
     }
     public void toggleSurfaceLock() {

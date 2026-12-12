@@ -130,6 +130,23 @@ class ModConfigTest {
     }
 
     @Test
+    void aLockInTheAirKeepsTheLowerShownPositionAcrossRestarts() throws IOException {
+        ModConfig config = new ModConfig();
+        config.setFollowView(false, 75, 40, 20);
+        double shown = SkyAnchor.aboveHorizon(75, 40, config.angularWidth, 20).pitch();
+        assertEquals(shown, config.pitch);
+        assertTrue(config.pitch > SkyAnchor.aboveHorizon(75, 40, config.angularWidth).pitch());
+        Path path = directory.resolve("settings.json");
+        config.save(path);
+        ModConfig restored = ModConfig.load(path);
+        assertEquals(shown, restored.pitch);
+        assertEquals(75, restored.yaw);
+        // On the ground the renderer raises the same lock to the level horizon.
+        assertEquals(SkyAnchor.aboveHorizon(75, 90, restored.angularWidth).pitch(),
+                SkyAnchor.aboveHorizon(restored.yaw, restored.pitch, restored.angularWidth, 0).pitch());
+    }
+
+    @Test
     void surfacePlacementPersistsWithoutChangingTheExistingSkyLock() throws IOException {
         Path path = directory.resolve("settings.json");
         ModConfig config = new ModConfig();
@@ -190,7 +207,7 @@ class ModConfigTest {
         assertEquals(2, loaded.playbackRate);
         assertEquals(1, loaded.volume);
         assertEquals(0, loaded.cloudOpacity);
-        assertTrue(loaded.pitch < 0);
+        assertEquals(SkyAnchor.aboveHorizon(0, 90, loaded.angularWidth, SkyAnchor.MAX_DIP).pitch(), loaded.pitch);
         assertEquals(8, loaded.surfaceDistance);
         assertEquals(0.5, loaded.surfaceWidthMultiplier);
         assertTrue(loaded.surfaceFollowView);

@@ -52,7 +52,7 @@ final class TerrainVisibility {
         var renderer = client.getEntityRenderDispatcher();
         var tickRate = client.level.tickRateManager();
         for (Entity entity : client.level.entitiesForRendering()) {
-            if (entity == camera.entity() && !camera.isDetached()) continue;
+            if (isViewer(entity, camera.entity())) continue;
             if (entity.isSpectator() || (client.player != null && entity.isInvisibleTo(client.player))) continue;
             if (!entity.shouldRender(eye.x, eye.y, eye.z) || renderer.getRenderer(entity) instanceof NoopRenderer<?>) continue;
             if (!client.level.isOutsideBuildHeight(entity.blockPosition())
@@ -66,6 +66,14 @@ final class TerrainVisibility {
             }
         }
         distance = Math.sqrt(farthestSquared);
+    }
+
+    /**
+     * The viewing player and anything they ride never count as cover, so third person, freelook
+     * and Elytra flight measure the sky behind your own character.
+     */
+    static boolean isViewer(Entity entity, Entity viewer) {
+        return viewer != null && (entity == viewer || entity.hasIndirectPassenger(viewer));
     }
 
     private double farthestCornerSquared(AABB box) {

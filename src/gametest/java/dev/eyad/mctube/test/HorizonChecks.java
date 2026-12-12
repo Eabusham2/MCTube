@@ -3,18 +3,20 @@ package dev.eyad.mctube.test;
 import dev.eyad.mctube.client.ControlScreen;
 import dev.eyad.mctube.client.ModConfig;
 import dev.eyad.mctube.client.MCTubeClient;
+import dev.eyad.mctube.core.SkyAnchor;
 import java.awt.image.BufferedImage;
 import java.io.IOException;
 import java.io.UncheckedIOException;
 import javax.imageio.ImageIO;
 import net.fabricmc.fabric.api.client.gametest.v1.context.ClientGameTestContext;
 import net.fabricmc.fabric.api.client.gametest.v1.context.TestSingleplayerContext;
+import net.minecraft.client.CameraType;
 import net.minecraft.client.gui.components.AbstractSliderButton;
 import net.minecraft.client.input.MouseButtonEvent;
 import net.minecraft.client.input.MouseButtonInfo;
 import org.lwjgl.glfw.GLFW;
 
-/** Checks the real sky framebuffer and playback bridge during an equipped Elytra glide. */
+/** Checks the real sky framebuffer and playback bridge during an Elytra glide and on the ground. */
 final class HorizonChecks {
     private HorizonChecks() {}
 
@@ -40,32 +42,40 @@ final class HorizonChecks {
 
             context.getInput().pressKey(GLFW.GLFW_KEY_H);
             context.waitFor(mc -> mod.config().followView && mod.renderer().visibleFraction() == 1, 200);
-            checkBottomEdge(context, "elytra-level-default", 54, 0);
+            // Thousands of blocks above the ground, the horizon sits as low as the screen allows.
+            double dip = SkyAnchor.MAX_DIP;
+            context.waitFor(mc -> mod.renderer().horizonDip() == dip, 100);
+            double defaultHalf = halfAngle(54);
+            checkBottomEdge(context, "elytra-level-default", 54, 0, defaultHalf, true);
             bridge.expect("level Elytra flight at default width", true, false);
 
             look(context, 35, 12);
-            checkBottomEdge(context, "elytra-descending-default", 54, 12);
+            checkBottomEdge(context, "elytra-descending-default", 54, 12, 12 + defaultHalf, true);
+            look(context, 35, 40);
+            check(context, mod, "elytra-looking-lower", 1);
+            checkBottomEdge(context, "elytra-looking-lower", 54, 40, dip, true);
+            bridge.expect("looking lower in the air keeps the screen playing", true, false);
+            checkThirdPerson(context, mod, bridge);
             context.getInput().pressKey(GLFW.GLFW_KEY_H);
             context.waitFor(mc -> !mod.config().followView, 20);
-            double visibleCenterPitch = -Math.toDegrees(Math.atan(Math.tan(Math.toRadians(27)) * 9 / 16));
             if (!context.computeOnClient(mc -> Math.abs(mod.config().yaw - 35) < .01
-                    && Math.abs(mod.config().pitch - visibleCenterPitch) < .01)) {
-                throw new AssertionError("H did not capture the visible center during a downward glide");
+                    && Math.abs(mod.config().pitch - (dip - defaultHalf)) < .01)) {
+                throw new AssertionError("H did not capture the visible center below eye level");
             }
-            look(context, -145, 12);
+            look(context, -145, 40);
             context.waitFor(mc -> mod.renderer().visibleFraction() == 0, 200);
             bridge.expect("turned away from the locked horizon", false, true);
             context.getInput().pressKey(GLFW.GLFW_KEY_H);
             context.waitFor(mc -> mod.config().followView && mod.renderer().visibleFraction() == 1, 200);
-            checkBottomEdge(context, "elytra-unlocked-new-heading", 54, 12);
+            checkBottomEdge(context, "elytra-unlocked-new-heading", 54, 40, dip, true);
             bridge.expect("H resumes following at the new horizon heading", true, false);
 
             resize(context, mod, 15);
-            checkBottomEdge(context, "elytra-minimum-width", 15, 12);
+            checkBottomEdge(context, "elytra-minimum-width", 15, 40, dip, true);
             context.getInput().pressKey(GLFW.GLFW_KEY_H);
             context.waitFor(mc -> !mod.config().followView, 20);
             resize(context, mod, 110);
-            checkBottomEdge(context, "elytra-lock-resized-maximum", 110, 12);
+            checkBottomEdge(context, "elytra-lock-resized-maximum", 110, 40, dip, true);
             context.getInput().pressKey(GLFW.GLFW_KEY_H);
             context.waitFor(mc -> mod.config().followView, 20);
             context.runOnClient(mc -> {
@@ -74,7 +84,7 @@ final class HorizonChecks {
             });
             look(context, -145, 80);
             context.waitFor(mc -> mod.renderer().visibleFraction() == 0, 200);
-            BufferedImage frame = screenshot(context, "elytra-looking-down");
+            BufferedImage frame = screenshot(context, "elytra-looking-down", true);
             for (int y = 0; y < frame.getHeight(); y++) {
                 for (int x = 0; x < frame.getWidth(); x++) {
                     if (fixtureColor(frame.getRGB(x, y)) != 0) {
@@ -84,8 +94,10 @@ final class HorizonChecks {
             }
             bridge.expect("looking down, 0% visible with auto-pause on", false, true);
             checkOffscreenPlayback(context, mod, bridge);
+            checkGround(context, world, mod);
         } finally {
             context.runOnClient(mc -> {
+                mc.options.setCameraType(CameraType.FIRST_PERSON);
                 mc.options.fov().set(originalFov);
                 mc.options.fovEffectScale().set(originalFovEffects);
                 mc.options.hideGui = originalHudHidden;
@@ -127,6 +139,60 @@ final class HorizonChecks {
         }
     }
 
+    /** The player's own body and wings never count as cover in either third-person view. */
+    private static void checkThirdPerson(ClientGameTestContext context, MCTubeClient mod, PlaybackBridgeProbe bridge) {
+        for (CameraType view : new CameraType[]{CameraType.THIRD_PERSON_BACK, CameraType.THIRD_PERSON_FRONT}) {
+            context.runOnClient(mc -> mc.options.setCameraType(view));
+            for (float pitch : new float[]{0, 40}) {
+                look(context, 35, pitch);
+                check(context, mod, "elytra-" + view + "-" + pitch, 1);
+                bridge.expect("Elytra flight in " + view + " at pitch " + pitch, true, false);
+            }
+        }
+        context.runOnClient(mc -> mc.options.setCameraType(CameraType.FIRST_PERSON));
+        look(context, 35, 40);
+    }
+
+    /** On wide level ground the horizon stays just below eye level, where the floor meets the sky. */
+    private static void checkGround(ClientGameTestContext context, TestSingleplayerContext world, MCTubeClient mod) {
+        world.getServer().runCommand("gamemode creative @p");
+        world.getServer().runCommand("item replace entity @p armor.chest with air");
+        world.getServer().runCommand("tp @p 0.5 302 0.5 0 0");
+        world.getClientWorld().waitForChunksRender();
+        // Covers every column the horizon reads in front of the player, out to where the fog starts.
+        world.getServer().runCommand("fill -40 300 0 40 300 63 stone");
+        context.waitFor(mc -> mc.level.getBlockState(new net.minecraft.core.BlockPos(40, 300, 63))
+                .is(net.minecraft.world.level.block.Blocks.STONE), 200);
+        world.getServer().runCommand("tp @p 0.5 301 0.5 0 40");
+        context.waitFor(mc -> mc.player.onGround() && Math.abs(mc.player.getY() - 301) < .01, 200);
+        world.getClientWorld().waitForChunksRender();
+        context.runOnClient(mc -> { mod.config().pauseWhenNotVisible = true; mod.settingsChanged(); });
+        look(context, 0, 40);
+        context.waitFor(mc -> mod.config().followView && mod.renderer().drawable(), 200);
+        // Let the eased horizon settle after the drop from 30°.
+        context.waitTicks(60);
+        // The floor's visible edge is about 57 blocks away and 1.62 blocks below the eye: under 2°.
+        double dip = context.computeOnClient(mc -> mod.renderer().horizonDip());
+        if (!(dip > 0 && dip < 3)) {
+            throw new AssertionError("Level ground put the horizon " + dip + "° below eye level");
+        }
+        checkBottomEdge(context, "ground-looking-down", 54, 40, dip, false);
+        world.getServer().runCommand("fill -40 300 0 40 300 63 air");
+    }
+
+    private static void check(ClientGameTestContext context, MCTubeClient mod, String name, double expected) {
+        try {
+            context.waitFor(mc -> mod.renderer().visibleFraction() == expected, 200);
+        } catch (AssertionError timeout) {
+            double fraction = context.computeOnClient(mc -> mod.renderer().visibleFraction());
+            throw new AssertionError(name + ": expected visibility " + expected + ", measured " + fraction, timeout);
+        }
+    }
+
+    private static double halfAngle(int width) {
+        return Math.toDegrees(Math.atan(Math.tan(Math.toRadians(width / 2.0)) * 9 / 16));
+    }
+
     private static void look(ClientGameTestContext context, float yaw, float pitch) {
         context.runOnClient(mc -> {
             mc.player.setYRot(yaw);
@@ -152,15 +218,19 @@ final class HorizonChecks {
         context.waitTicks(8);
     }
 
-    private static void checkBottomEdge(ClientGameTestContext context, String name, int width, int pitch) {
-        BufferedImage frame = screenshot(context, name);
-        // With a 90° vertical FOV the focal length is half the frame height. Every level ray
-        // projects to this same row, whether the camera is looking level or pitched into a dive.
+    /**
+     * The bottom edge of the video is a level line, so it lands on one image row. {@code bottomPitch}
+     * is the pitch of its middle: zero is eye level, larger values sit lower in the sky.
+     */
+    private static void checkBottomEdge(ClientGameTestContext context, String name, int width, int pitch,
+                                        double bottomPitch, boolean gliding) {
+        BufferedImage frame = screenshot(context, name, gliding);
+        // With a 90° vertical FOV the focal length is half the frame height.
         double focal = frame.getHeight() / 2.0;
-        double tilt = Math.toRadians(pitch);
-        int horizon = (int) Math.round(focal * (1 - Math.tan(tilt)));
-        // At the horizon the distance to the bottom midpoint is the hypotenuse from the eye to
-        // the plane center (unit distance) and down its face (half-height).
+        double tilt = Math.toRadians(bottomPitch - pitch);
+        int horizon = (int) Math.round(focal * (1 + Math.tan(tilt)));
+        // The bottom midpoint lies a hypotenuse from the eye: the unit distance to the plane
+        // center and down its face (half-height).
         double halfWidth = Math.tan(Math.toRadians(width / 2.0));
         double extent = focal * halfWidth / (Math.hypot(1, halfWidth * 9 / 16) * Math.cos(tilt));
         int center = frame.getWidth() / 2;
@@ -186,8 +256,8 @@ final class HorizonChecks {
         }
     }
 
-    private static BufferedImage screenshot(ClientGameTestContext context, String name) {
-        if (!context.computeOnClient(mc -> mc.player.isFallFlying() && mc.player.getY() > 320)) {
+    private static BufferedImage screenshot(ClientGameTestContext context, String name, boolean gliding) {
+        if (gliding && !context.computeOnClient(mc -> mc.player.isFallFlying() && mc.player.getY() > 320)) {
             throw new AssertionError(name + ": player wasn't gliding above the terrain");
         }
         try {

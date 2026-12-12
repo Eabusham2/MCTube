@@ -48,38 +48,60 @@ public final class SkyVideoRenderer implements AutoCloseable {
     private double visibleFraction;
     private long lastSampleNanos;
     private long lastFrameNanos;
+    private double horizonDip = Double.NaN;
+    private double targetDip;
 
     public SkyVideoRenderer(MCTubeClient mod) { this.mod = mod; }
     public boolean drawable() { return drawable; }
     public double visibleFraction() {
         return System.nanoTime() - lastFrameNanos > 500_000_000L ? 0 : visibleFraction;
     }
+    /** Degrees the current horizon sits below eye level; zero on the ground. */
+    public double horizonDip() { return Double.isNaN(horizonDip) ? 0 : horizonDip; }
 
     public void prepare(Camera camera, Matrix4f view, Matrix4f projection) {
         Minecraft client = Minecraft.getInstance();
         ModConfig config = mod.config();
         drawable = config.screenOn && config.skyScreenOn && client.level != null && mod.surface() != null
                 && mod.surface().browser() != null && mod.surface().browser().getTextureView() != null;
+        long previousFrameNanos = lastFrameNanos;
         lastFrameNanos = System.nanoTime();
         if (!drawable) {
             visibleFraction = 0;
+            horizonDip = Double.NaN;
             CloudMask.prepare(List.of(), config.cloudOpacity, client.getMainRenderTarget().width,
                     client.getMainRenderTarget().height, false);
             return;
         }
 
-        var placement = SkyAnchor.aboveHorizon(config.followView ? camera.yRot() : config.yaw,
-                config.followView ? camera.xRot() : config.pitch, config.angularWidth);
+        float halfWidth = (float)Math.tan(Math.toRadians(config.angularWidth / 2));
+        float halfHeight = (float)(halfWidth * SkyAnchor.VIDEO_HEIGHT_TO_WIDTH);
+        // Chat extends to the right; the video itself remains centered at the chosen sky direction.
+        float rightWidth = halfWidth * (config.showChat ? 1 + 2.0f * BrowserSurface.CHAT_WIDTH / BrowserSurface.VIDEO_WIDTH : 1);
+        double screenYaw = config.followView ? camera.yRot() : config.yaw;
+        boolean sample = lastFrameNanos - lastSampleNanos >= 100_000_000L;
+        if (sample || Double.isNaN(horizonDip)) {
+            // Horizontal distance to the middle of the bottom edge, in units of the plane's distance.
+            double bottom = Math.hypot(1, halfHeight) * Math.cos(Math.toRadians(horizonDip()));
+            targetDip = GroundHorizon.dip(client.level, camera.position(), client.options.getEffectiveRenderDistance(),
+                    screenYaw, Math.toDegrees(Math.atan(halfWidth / bottom)), Math.toDegrees(Math.atan(rightWidth / bottom)));
+        }
+        if (Double.isNaN(horizonDip)) {
+            horizonDip = targetDip;
+        } else {
+            // Ease toward the measured horizon so climbing and descending move the limit smoothly.
+            double seconds = Math.clamp((lastFrameNanos - previousFrameNanos) / 1e9, 0, 1);
+            horizonDip = targetDip + (horizonDip - targetDip) * Math.exp(-seconds / 0.3);
+            if (Math.abs(horizonDip - targetDip) < 0.01) horizonDip = targetDip;
+        }
+        var placement = SkyAnchor.aboveHorizon(screenYaw,
+                config.followView ? camera.xRot() : config.pitch, config.angularWidth, horizonDip);
         double yaw = Math.toRadians(placement.yaw());
         double pitch = Math.toRadians(placement.pitch());
         Vector3f normal = new Vector3f((float)(-Math.sin(yaw) * Math.cos(pitch)), (float)-Math.sin(pitch),
                 (float)(Math.cos(yaw) * Math.cos(pitch)));
         Vector3f right = new Vector3f((float)-Math.cos(yaw), 0, (float)-Math.sin(yaw));
         Vector3f up = new Vector3f(right).cross(normal).normalize();
-        float halfWidth = (float)Math.tan(Math.toRadians(config.angularWidth / 2));
-        float halfHeight = (float)(halfWidth * SkyAnchor.VIDEO_HEIGHT_TO_WIDTH);
-        // Chat extends to the right; the video itself remains centered at the chosen sky direction.
-        float rightWidth = halfWidth * (config.showChat ? 1 + 2.0f * BrowserSurface.CHAT_WIDTH / BrowserSurface.VIDEO_WIDTH : 1);
         corners[0] = point(normal, right, up, -halfWidth, halfHeight);
         corners[1] = point(normal, right, up, rightWidth, halfHeight);
         corners[2] = point(normal, right, up, rightWidth, -halfHeight);
@@ -89,7 +111,7 @@ public final class SkyVideoRenderer implements AutoCloseable {
         CloudMask.prepare(fullQuad, config.cloudOpacity, client.getMainRenderTarget().width,
                 client.getMainRenderTarget().height, true);
 
-        if (lastFrameNanos - lastSampleNanos < 100_000_000L) return;
+        if (!sample) return;
         lastSampleNanos = lastFrameNanos;
         // Only the video counts toward the 90% threshold, not the optional chat sidebar.
         Vector3f[] video = {corners[0], point(normal, right, up, halfWidth, halfHeight),

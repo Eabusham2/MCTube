@@ -328,8 +328,9 @@ public final class SurfaceVideoRenderer implements AutoCloseable {
         List<AABB> entities = new ArrayList<>();
         var renderer = client.getEntityRenderDispatcher();
         var tickRate = client.level.tickRateManager();
-        for (Entity entity : client.level.getEntities(camera.isDetached() ? null : camera.entity(),
+        for (Entity entity : client.level.getEntities(camera.entity(),
                 new AABB(eye, plane.center).inflate(plane.fullWidth + 1))) {
+            if (TerrainVisibility.isViewer(entity, camera.entity())) continue;
             if (entity.isSpectator() || (client.player != null && entity.isInvisibleTo(client.player))) continue;
             if (!entity.shouldRender(eye.x, eye.y, eye.z) || renderer.getRenderer(entity) instanceof NoopRenderer<?>) continue;
             if (!client.level.isOutsideBuildHeight(entity.blockPosition())

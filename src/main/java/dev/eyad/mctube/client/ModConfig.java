@@ -51,15 +51,24 @@ public final class ModConfig {
     public double pitch = -25;
 
     public void captureView(double cameraYaw, double cameraPitch) {
+        captureView(cameraYaw, cameraPitch, 0);
+    }
+
+    /** Lock where the screen is shown now, with the horizon {@code horizonDip} degrees below eye level. */
+    public void captureView(double cameraYaw, double cameraPitch, double horizonDip) {
         var direction = SkyAnchor.aboveHorizon(
                 Double.isFinite(cameraYaw) ? cameraYaw : 0,
-                Double.isFinite(cameraPitch) ? cameraPitch : -25, angularWidth);
+                Double.isFinite(cameraPitch) ? cameraPitch : -25, angularWidth, horizonDip);
         yaw = direction.yaw();
         pitch = direction.pitch();
     }
 
     public void setFollowView(boolean enabled, double cameraYaw, double cameraPitch) {
-        if (followView && !enabled) captureView(cameraYaw, cameraPitch);
+        setFollowView(enabled, cameraYaw, cameraPitch, 0);
+    }
+
+    public void setFollowView(boolean enabled, double cameraYaw, double cameraPitch, double horizonDip) {
+        if (followView && !enabled) captureView(cameraYaw, cameraPitch, horizonDip);
         followView = enabled;
     }
 
@@ -115,7 +124,9 @@ public final class ModConfig {
         playbackRate = settings.playbackRate();
         volume = settings.volume();
         angularWidth = finite(angularWidth, 15, 110, 54);
-        captureView(yaw, pitch);
+        // A screen locked high in the air keeps its lower position. Rendering raises it to the
+        // horizon measured at the time, so it never sinks into the ground after landing.
+        captureView(yaw, pitch, SkyAnchor.MAX_DIP);
         normalizeSurface();
         if (source == null || source.length() > 4096) source = "";
         if (provider == null || !Set.of("nocookie", "youtube", "yout-ube").contains(provider)) provider = "nocookie";
