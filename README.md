@@ -14,7 +14,7 @@ Paste a video, live stream or playlist and watch it on a screen in the sky, on a
 | **Player menu** | **Display menu** |
 | ![The Player page of the MCTube menu](docs/images/player-menu.png) | ![The Display page of the MCTube menu](docs/images/display-menu.png) |
 
-<sub>The sky screen and menus, shown with a test pattern.</sub>
+<sub>Video: Big Buck Bunny, © Blender Foundation, CC BY 3.0. The elytra view and the menus are shown with a test pattern.</sub>
 
 ## Install
 
