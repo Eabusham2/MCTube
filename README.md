@@ -13,8 +13,10 @@ Paste a video, live stream or playlist and watch it on a screen in the sky, on a
 | ![A video on the sky screen above the horizon](docs/images/screen-in-the-sky.png) | ![The sky screen while flying with an elytra](docs/images/flying-with-elytra.png) |
 | **Player menu** | **Display menu** |
 | ![The Player page of the MCTube menu](docs/images/player-menu.png) | ![The Display page of the MCTube menu](docs/images/display-menu.png) |
+| **Dynamic mode** | **Screens menu** |
+| ![A video on the dynamic screen, centered over the ground while looking down from high up](docs/images/dynamic-mode.png) | ![The Screens page of the MCTube menu with the sky mode and Topmost controls](docs/images/screens-menu.png) |
 
-<sub>Video: Big Buck Bunny, © Blender Foundation, CC BY 3.0. The elytra view and the menus are shown with a test pattern.</sub>
+<sub>Video: Big Buck Bunny, © Blender Foundation, CC BY 3.0. The elytra view and the Player and Display menus are shown with a test pattern.</sub>
 
 ## Install
 
