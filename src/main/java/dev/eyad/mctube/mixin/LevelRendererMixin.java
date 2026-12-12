@@ -9,6 +9,7 @@ import net.minecraft.client.DeltaTracker;
 import net.minecraft.client.renderer.LevelRenderer;
 import net.minecraft.client.renderer.LevelTargetBundle;
 import net.minecraft.client.renderer.culling.Frustum;
+import net.minecraft.client.renderer.state.CameraRenderState;
 import net.minecraft.client.renderer.state.LevelRenderState;
 import net.minecraft.util.profiling.ProfilerFiller;
 import org.joml.Matrix4f;
@@ -41,7 +42,7 @@ public abstract class LevelRendererMixin {
                                  boolean outline, LevelRenderState state, DeltaTracker ticks,
                                  ProfilerFiller profiler, CallbackInfo ci) {
         MCTubeClient mod = MCTubeClient.get();
-        if (mod == null || !mod.renderer().drawable()) return;
+        if (mod == null || !mod.renderer().drawable() || mod.renderer().onTop()) return;
         var pass = graph.addPass("mctube_sky");
         targets.main = pass.readsAndWrites(targets.main);
         pass.executes(() -> mod.renderer().draw());
@@ -57,5 +58,16 @@ public abstract class LevelRendererMixin {
         var pass = graph.addPass("mctube_surface");
         targets.main = pass.readsAndWrites(targets.main);
         pass.executes(() -> mod.surfaceRenderer().draw());
+    }
+
+    // Dynamic mode and Topmost draw the sky screen after the world, weather and transparency.
+    @Inject(method = "addLateDebugPass", at = @At("HEAD"))
+    private void mctube$onTopPass(FrameGraphBuilder graph, CameraRenderState camera, GpuBufferSlice fog,
+                                   Matrix4f view, CallbackInfo ci) {
+        MCTubeClient mod = MCTubeClient.get();
+        if (mod == null || !mod.renderer().onTop()) return;
+        var pass = graph.addPass("mctube_sky_on_top");
+        targets.main = pass.readsAndWrites(targets.main);
+        pass.executes(() -> mod.renderer().draw());
     }
 }

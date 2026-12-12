@@ -1,6 +1,6 @@
 # Dependencies and build inputs
 
-MCTube 1.1.0 targets Minecraft Java Edition 1.21.11 and Java 21. Its Gradle build uses Mojang’s official class and method names for development. Loom remaps the release JAR to Fabric’s intermediary names. The additional surface screen reuses the existing MCEF browser and texture; it adds no separate browser or runtime dependency.
+MCTube 1.2.0 targets Minecraft Java Edition 1.21.11 and Java 21. Its Gradle build uses Mojang’s official class and method names for development. Loom remaps the release JAR to Fabric’s intermediary names. The additional surface screen reuses the existing MCEF browser and texture; it adds no separate browser or runtime dependency.
 
 | Component | Build pin | Role |
 | --- | --- | --- |

@@ -9,6 +9,7 @@ import java.util.function.DoubleFunction;
 import net.minecraft.client.gui.GuiGraphics;
 import net.minecraft.client.gui.components.AbstractSliderButton;
 import net.minecraft.client.gui.components.Button;
+import net.minecraft.client.gui.components.Checkbox;
 import net.minecraft.client.gui.components.EditBox;
 import net.minecraft.client.gui.components.Tooltip;
 import net.minecraft.client.gui.screens.Screen;
@@ -154,6 +155,21 @@ public final class ControlScreen extends Screen {
         nextRow();
         toggle("Sky", c.skyScreenOn, 0, 2, () -> c.skyScreenOn = !c.skyScreenOn);
         toggle("Surface", c.surfaceScreenOn, 1, 2, () -> c.surfaceScreenOn = !c.surfaceScreenOn);
+        nextRow();
+        button("Mode: " + (c.dynamicSky ? "Dynamic" : "Sky"), 0, 2, () -> {
+            c.dynamicSky = !c.dynamicSky;
+            mod.settingsChanged();
+            rebuildWidgets();
+        }).setTooltip(Tooltip.create(Component.literal("Sky: stays above the horizon, behind terrain. "
+                + "Dynamic: stays centered on your view at any angle, drawn over the ground. H pins either one.")));
+        int half = columnWidth(2);
+        Checkbox topmostBox = addRenderableWidget(Checkbox.builder(Component.literal("Topmost"), font)
+                .pos(left + half + 4, y() + 2).maxWidth(half).selected(c.topmost)
+                .onValueChange((box, value) -> { c.topmost = value; mod.settingsChanged(); })
+                .tooltip(Tooltip.create(Component.literal("Sky mode only: draws the sky screen on top of everything. "
+                        + "The visibility pause is off while it's ticked.")))
+                .build());
+        topmostBox.active = !c.dynamicSky;
         nextRow();
         toggle("Surface faces viewer", c.surfaceFacingViewer, 0, 1,
                 () -> c.surfaceFacingViewer = !c.surfaceFacingViewer);

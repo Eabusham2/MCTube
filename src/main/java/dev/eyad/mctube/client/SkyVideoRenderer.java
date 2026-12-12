@@ -28,7 +28,10 @@ import org.joml.Vector3f;
 import org.joml.Vector4f;
 import org.lwjgl.system.MemoryUtil;
 
-/** A camera-relative sky plane. Terrain is rendered afterward, so it naturally hides the screen. */
+/**
+ * A camera-relative sky plane. Terrain is rendered afterward, so it naturally hides the screen.
+ * In dynamic mode, or in sky mode with Topmost ticked, the same plane is drawn after the world instead.
+ */
 public final class SkyVideoRenderer implements AutoCloseable {
     private static final RenderPipeline PIPELINE = RenderPipelines.register(RenderPipeline.builder()
             .withLocation(Identifier.fromNamespaceAndPath("mctube", "pipeline/sky_video"))
@@ -40,11 +43,24 @@ public final class SkyVideoRenderer implements AutoCloseable {
             .withVertexFormat(DefaultVertexFormat.POSITION_TEX_COLOR, VertexFormat.Mode.QUADS)
             .withDepthTestFunction(DepthTestFunction.LEQUAL_DEPTH_TEST)
             .withDepthWrite(false).withCull(false).build());
+    // Same plane and shaders, drawn over the finished world.
+    private static final RenderPipeline ON_TOP_PIPELINE = RenderPipelines.register(RenderPipeline.builder()
+            .withLocation(Identifier.fromNamespaceAndPath("mctube", "pipeline/sky_video_on_top"))
+            .withVertexShader(Identifier.fromNamespaceAndPath("mctube", "core/sky_video"))
+            .withFragmentShader("core/position_tex_color")
+            .withSampler("Sampler0")
+            .withUniform("DynamicTransforms", UniformType.UNIFORM_BUFFER)
+            .withUniform("Projection", UniformType.UNIFORM_BUFFER)
+            .withVertexFormat(DefaultVertexFormat.POSITION_TEX_COLOR, VertexFormat.Mode.QUADS)
+            .withDepthTestFunction(DepthTestFunction.NO_DEPTH_TEST)
+            .withDepthWrite(false).withCull(false).build());
     private final MCTubeClient mod;
     private final ByteBufferBuilder allocator = new ByteBufferBuilder(1024);
     private final Vector3f[] corners = new Vector3f[4];
     private MappableRingBuffer vertices;
     private boolean drawable;
+    private boolean onTop;
+    private boolean topmost;
     private double visibleFraction;
     private long lastSampleNanos;
     private long lastFrameNanos;
@@ -53,6 +69,12 @@ public final class SkyVideoRenderer implements AutoCloseable {
 
     public SkyVideoRenderer(MCTubeClient mod) { this.mod = mod; }
     public boolean drawable() { return drawable; }
+    /** Dynamic mode, or sky mode with Topmost: drawn after the world rather than behind terrain. */
+    public boolean onTop() { return drawable && onTop; }
+    /** Sky mode with Topmost: always counts as visible, so the visibility pause never applies. */
+    public boolean ignoresVisibility() {
+        return drawable && topmost && System.nanoTime() - lastFrameNanos <= 500_000_000L;
+    }
     public double visibleFraction() {
         return System.nanoTime() - lastFrameNanos > 500_000_000L ? 0 : visibleFraction;
     }
@@ -64,6 +86,8 @@ public final class SkyVideoRenderer implements AutoCloseable {
         ModConfig config = mod.config();
         drawable = config.screenOn && config.skyScreenOn && client.level != null && mod.surface() != null
                 && mod.surface().browser() != null && mod.surface().browser().getTextureView() != null;
+        onTop = config.dynamicSky || config.topmost;
+        topmost = config.skyTopmost();
         long previousFrameNanos = lastFrameNanos;
         lastFrameNanos = System.nanoTime();
         if (!drawable) {
@@ -80,22 +104,29 @@ public final class SkyVideoRenderer implements AutoCloseable {
         float rightWidth = halfWidth * (config.showChat ? 1 + 2.0f * BrowserSurface.CHAT_WIDTH / BrowserSurface.VIDEO_WIDTH : 1);
         double screenYaw = config.followView ? camera.yRot() : config.yaw;
         boolean sample = lastFrameNanos - lastSampleNanos >= 100_000_000L;
-        if (sample || Double.isNaN(horizonDip)) {
-            // Horizontal distance to the middle of the bottom edge, in units of the plane's distance.
-            double bottom = Math.hypot(1, halfHeight) * Math.cos(Math.toRadians(horizonDip()));
-            targetDip = GroundHorizon.dip(client.level, camera.position(), client.options.getEffectiveRenderDistance(),
-                    screenYaw, Math.toDegrees(Math.atan(halfWidth / bottom)), Math.toDegrees(Math.atan(rightWidth / bottom)));
-        }
-        if (Double.isNaN(horizonDip)) {
-            horizonDip = targetDip;
+        SkyAnchor.Direction placement;
+        if (config.dynamicSky) {
+            // Dynamic mode follows the view at every angle, so the screen stays centered and the same size.
+            horizonDip = Double.NaN;
+            placement = new SkyAnchor.Direction(screenYaw, config.followView ? camera.xRot() : config.pitch);
         } else {
-            // Ease toward the measured horizon so climbing and descending move the limit smoothly.
-            double seconds = Math.clamp((lastFrameNanos - previousFrameNanos) / 1e9, 0, 1);
-            horizonDip = targetDip + (horizonDip - targetDip) * Math.exp(-seconds / 0.3);
-            if (Math.abs(horizonDip - targetDip) < 0.01) horizonDip = targetDip;
+            if (sample || Double.isNaN(horizonDip)) {
+                // Horizontal distance to the middle of the bottom edge, in units of the plane's distance.
+                double bottom = Math.hypot(1, halfHeight) * Math.cos(Math.toRadians(horizonDip()));
+                targetDip = GroundHorizon.dip(client.level, camera.position(), client.options.getEffectiveRenderDistance(),
+                        screenYaw, Math.toDegrees(Math.atan(halfWidth / bottom)), Math.toDegrees(Math.atan(rightWidth / bottom)));
+            }
+            if (Double.isNaN(horizonDip)) {
+                horizonDip = targetDip;
+            } else {
+                // Ease toward the measured horizon so climbing and descending move the limit smoothly.
+                double seconds = Math.clamp((lastFrameNanos - previousFrameNanos) / 1e9, 0, 1);
+                horizonDip = targetDip + (horizonDip - targetDip) * Math.exp(-seconds / 0.3);
+                if (Math.abs(horizonDip - targetDip) < 0.01) horizonDip = targetDip;
+            }
+            placement = SkyAnchor.aboveHorizon(screenYaw,
+                    config.followView ? camera.xRot() : config.pitch, config.angularWidth, horizonDip);
         }
-        var placement = SkyAnchor.aboveHorizon(screenYaw,
-                config.followView ? camera.xRot() : config.pitch, config.angularWidth, horizonDip);
         double yaw = Math.toRadians(placement.yaw());
         double pitch = Math.toRadians(placement.pitch());
         Vector3f normal = new Vector3f((float)(-Math.sin(yaw) * Math.cos(pitch)), (float)-Math.sin(pitch),
@@ -108,8 +139,9 @@ public final class SkyVideoRenderer implements AutoCloseable {
         corners[3] = point(normal, right, up, -halfWidth, -halfHeight);
         Matrix4f projectionView = new Matrix4f(projection).mul(view);
         List<Visibility.ClipPoint> fullQuad = project(corners, projectionView);
+        // Clouds can only cover the screen when it's drawn behind them.
         CloudMask.prepare(fullQuad, config.cloudOpacity, client.getMainRenderTarget().width,
-                client.getMainRenderTarget().height, true);
+                client.getMainRenderTarget().height, !onTop);
 
         if (!sample) return;
         lastSampleNanos = lastFrameNanos;
@@ -117,6 +149,11 @@ public final class SkyVideoRenderer implements AutoCloseable {
         Vector3f[] video = {corners[0], point(normal, right, up, halfWidth, halfHeight),
                 point(normal, right, up, halfWidth, -halfHeight), corners[3]};
         List<Visibility.ClipPoint> videoQuad = project(video, projectionView);
+        if (onTop) {
+            // Nothing in the world covers it, so only the part inside the view counts.
+            visibleFraction = Visibility.fraction(videoQuad, 1, 1);
+            return;
+        }
         int onScreen = 0, clear = 0;
         TerrainVisibility occluders = null;
         for (int y = 0; y < 12; y++) for (int x = 0; x < 20; x++) {
@@ -169,7 +206,7 @@ public final class SkyVideoRenderer implements AutoCloseable {
             try (RenderPass pass = RenderSystem.getDevice().createCommandEncoder().createRenderPass(
                     () -> "MCTube sky screen", client.getMainRenderTarget().getColorTextureView(), OptionalInt.empty(),
                     client.getMainRenderTarget().getDepthTextureView(), OptionalDouble.empty())) {
-                pass.setPipeline(PIPELINE);
+                pass.setPipeline(onTop ? ON_TOP_PIPELINE : PIPELINE);
                 RenderSystem.bindDefaultUniforms(pass);
                 pass.setUniform("DynamicTransforms", transform);
                 pass.bindTexture("Sampler0", mod.surface().browser().getTextureView(),

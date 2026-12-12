@@ -233,14 +233,17 @@ final class HorizonChecks {
         // center and down its face (half-height).
         double halfWidth = Math.tan(Math.toRadians(width / 2.0));
         double extent = focal * halfWidth / (Math.hypot(1, halfWidth * 9 / 16) * Math.cos(tilt));
+        // On the ground the bottom corners meet the floor's fogged far edge, which can cover a pixel or two.
+        int above = gliding ? 2 : 5;
+        double margin = gliding ? 3 : 6;
         int center = frame.getWidth() / 2;
         int left = frame.getWidth(), right = -1;
         for (int x = 0; x < frame.getWidth(); x++) {
-            int color = fixtureColor(frame.getRGB(x, horizon - 2));
+            int color = fixtureColor(frame.getRGB(x, horizon - above));
             if (color == 1) left = Math.min(left, x);
             if (color == 2) right = Math.max(right, x);
             // Skip the texture's filtered center seam and the one-pixel rasterized side borders.
-            if (Math.abs(x - center) < extent - 3 && Math.abs(x - center) > Math.max(2, extent / 25)
+            if (Math.abs(x - center) < extent - margin && Math.abs(x - center) > Math.max(2, extent / 25)
                     && color != (x < center ? 1 : 2)) {
                 throw new AssertionError(name + ": gap in bottom edge at x=" + x + ", horizon=" + horizon);
             }
@@ -250,7 +253,7 @@ final class HorizonChecks {
                 }
             }
         }
-        if (Math.abs(left - (center - extent)) > 4 || Math.abs(right - (center + extent)) > 4) {
+        if (Math.abs(left - (center - extent)) > margin + 1 || Math.abs(right - (center + extent)) > margin + 1) {
             throw new AssertionError(name + ": expected bottom corners at " + (center - extent) + " and "
                     + (center + extent) + ", found " + left + " and " + right);
         }

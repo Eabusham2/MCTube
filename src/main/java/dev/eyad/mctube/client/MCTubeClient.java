@@ -326,7 +326,8 @@ public final class MCTubeClient implements ClientModInitializer {
     }
     public double visibleFraction() {
         if (!config.screenOn) return 0;
-        return Math.max(config.skyScreenOn ? renderer.visibleFraction() : 0,
+        // Topmost keeps the sky screen in front of everything, so the visibility pause doesn't apply.
+        return Math.max(config.skyScreenOn ? (renderer.ignoresVisibility() ? 1 : renderer.visibleFraction()) : 0,
                 config.surfaceScreenOn ? surfaceRenderer.visibleFraction() : 0);
     }
     public void changeRate(int direction) {
@@ -384,10 +385,10 @@ public final class MCTubeClient implements ClientModInitializer {
         if (!server.status().message().isEmpty()) return server.status().message();
         if (!server.status().ready()) return "Waiting for YouTube. Interact to handle consent or playback prompts.";
         String transportState = playback.state().manualPaused() ? "Manual pause" : playback.state().autoPaused()
-                ? (config.pauseWhenNotVisible ? "Waiting for visibility" : "Paused") : switch (server.status().state()) {
+                ? (config.pauseWhenNotVisible && !renderer.ignoresVisibility() ? "Waiting for visibility" : "Paused") : switch (server.status().state()) {
                     case 0 -> "Ended"; case 1 -> "Playing"; case 2 -> "Paused"; case 3 -> "Buffering"; default -> "Ready";
                 };
-        String threshold = config.pauseWhenNotVisible
+        String threshold = renderer.ignoresVisibility() ? "Topmost, no visibility pause" : config.pauseWhenNotVisible
                 ? String.format(Locale.ROOT, "%.0f%% required", config.visibilityThreshold * 100) : "Visibility auto-pause off";
         return String.format(Locale.ROOT, "%s · %.1f%% visible · %s · %.2f×", transportState,
                 visibleFraction() * 100, threshold, server.status().playbackRate());

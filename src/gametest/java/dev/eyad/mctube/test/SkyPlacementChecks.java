@@ -84,6 +84,7 @@ final class SkyPlacementChecks {
         world.getServer().runCommand("fill -10 178 -10 10 178 10 stone");
         waitForBlock(context, world, 178, Blocks.STONE);
         check(context, mod, "near-roof", 0, 0, false);
+        checkTopmostAndDynamic(context, mod, bridge);
         // The surrounding stone keeps all four roof sections rendered. Only barriers cross the video.
         world.getServer().runCommand("fill -6 178 -6 6 178 6 barrier");
         waitForBlock(context, world, 178, Blocks.BARRIER);
@@ -173,6 +174,51 @@ final class SkyPlacementChecks {
         context.runOnClient(mc -> mod.toggleScreen());
         bridge.expect("playing before world exit", true, false);
         HorizonChecks.run(context, world, mod, bridge);
+    }
+
+    /** Under a stone roof: Topmost draws over it, and dynamic mode stays centered over the floor. */
+    private static void checkTopmostAndDynamic(ClientGameTestContext context, MCTubeClient mod, PlaybackBridgeProbe bridge) {
+        context.runOnClient(mc -> { mod.config().topmost = true; mod.settingsChanged(); });
+        check(context, mod, "topmost-under-roof", 1, 1, true);
+        bridge.expect("topmost plays under a roof", true, false);
+        context.runOnClient(mc -> mod.config().visibilityThreshold = 1);
+        context.runOnClient(mc -> mc.player.setYRot(180));
+        context.getInput().pressKey(GLFW.GLFW_KEY_H);
+        context.waitFor(mc -> !mod.config().followView, 20);
+        context.runOnClient(mc -> mc.player.setXRot(90));
+        context.waitFor(mc -> mod.renderer().visibleFraction() == 0, 200);
+        bridge.expect("topmost ignores the visibility pause even out of view", true, false);
+        context.getInput().pressKey(GLFW.GLFW_KEY_H);
+        context.waitFor(mc -> mod.config().followView, 20);
+        context.runOnClient(mc -> {
+            mod.config().visibilityThreshold = .9;
+            mod.config().topmost = false;
+            mod.settingsChanged();
+            mc.player.setYRot(0);
+            mc.player.setXRot(-90);
+        });
+        check(context, mod, "near-roof-topmost-off", 0, 0, false);
+        bridge.expect("the roof covers the screen again with Topmost off", false, true);
+
+        // Dynamic keeps the screen centered at every angle, drawn over the floor; H pins it where you look.
+        context.runOnClient(mc -> { mod.config().dynamicSky = true; mod.settingsChanged(); mc.player.setXRot(90); });
+        check(context, mod, "dynamic-looking-down", 1, 1, true);
+        bridge.expect("dynamic screen over the floor", true, false);
+        context.runOnClient(mc -> mc.player.setXRot(35));
+        check(context, mod, "dynamic-below-horizon", 1, 1, true);
+        context.getInput().pressKey(GLFW.GLFW_KEY_H);
+        context.waitFor(mc -> !mod.config().followView && Math.abs(mod.config().pitch - 35) < .01, 20);
+        context.runOnClient(mc -> mc.player.setXRot(-90));
+        check(context, mod, "dynamic-pinned-turned-away", 0, 0, false);
+        bridge.expect("dynamic pinned below the horizon, looking up", false, true);
+        context.runOnClient(mc -> mc.player.setXRot(35));
+        check(context, mod, "dynamic-pinned-back", 1, 1, true);
+        bridge.expect("back at the pinned dynamic screen", true, false);
+        context.getInput().pressKey(GLFW.GLFW_KEY_H);
+        context.waitFor(mc -> mod.config().followView, 20);
+        context.runOnClient(mc -> { mod.config().dynamicSky = false; mod.settingsChanged(); mc.player.setXRot(-90); });
+        check(context, mod, "near-roof-sky-mode", 0, 0, false);
+        bridge.expect("sky mode is covered by the roof again", false, true);
     }
 
     private static void checkVisibilitySlider(ClientGameTestContext context, TestSingleplayerContext world,

@@ -27,6 +27,10 @@ public final class ModConfig {
     public int rewindSeconds = 10;
     public boolean screenOn = true;
     public boolean skyScreenOn = true;
+    /** Dynamic mode keeps the sky screen centered on your view at every angle, drawn over the ground. */
+    public boolean dynamicSky = false;
+    /** Sky mode only: draws the screen over everything and turns off the visibility pause. */
+    public boolean topmost = false;
     public boolean surfaceScreenOn = false;
     public boolean surfaceFacingViewer = false;
     public double surfaceDistance = 1.5;
@@ -56,15 +60,22 @@ public final class ModConfig {
 
     /** Lock where the screen is shown now, with the horizon {@code horizonDip} degrees below eye level. */
     public void captureView(double cameraYaw, double cameraPitch, double horizonDip) {
-        var direction = SkyAnchor.aboveHorizon(
-                Double.isFinite(cameraYaw) ? cameraYaw : 0,
-                Double.isFinite(cameraPitch) ? cameraPitch : -25, angularWidth, horizonDip);
+        double safeYaw = Double.isFinite(cameraYaw) ? cameraYaw : 0;
+        double safePitch = Double.isFinite(cameraPitch) ? cameraPitch : -25;
+        // Dynamic mode pins exactly where you look, above or below the horizon.
+        var direction = dynamicSky ? new SkyAnchor.Direction(safeYaw, safePitch)
+                : SkyAnchor.aboveHorizon(safeYaw, safePitch, angularWidth, horizonDip);
         yaw = direction.yaw();
         pitch = direction.pitch();
     }
 
     public void setFollowView(boolean enabled, double cameraYaw, double cameraPitch) {
         setFollowView(enabled, cameraYaw, cameraPitch, 0);
+    }
+
+    /** True when the sky screen is in sky mode with Topmost ticked. */
+    public boolean skyTopmost() {
+        return topmost && !dynamicSky;
     }
 
     public void setFollowView(boolean enabled, double cameraYaw, double cameraPitch, double horizonDip) {

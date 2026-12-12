@@ -4,7 +4,7 @@
 
 **YouTube in the sky, on the floor, or on a wall.** Client-side Fabric mod for **Minecraft Java 1.21.11**.
 
-Paste a video, live stream or playlist and watch it on a screen in the sky, on a surface screen on the floor or a wall, or both. Both views share one player, playback position and audio. The sky screen follows your view and stops above the horizon when you look down, and the horizon drops when you're high above the ground; the surface screen follows the floor or locks to a nearby block face. Playback and audio pause when neither screen is at least **90% visible**. The threshold, automatic visibility pause and sky cloud opacity are configurable. MCTube was previously called SkyTube.
+Paste a video, live stream or playlist and watch it on a screen in the sky, on a surface screen on the floor or a wall, or both. Both views share one player, playback position and audio. The sky screen follows your view and stops above the horizon when you look down, and the horizon drops when you're high above the ground. In dynamic mode it stays centered on your view at any angle, even over the ground. The surface screen follows the floor or locks to a nearby block face. Playback and audio pause when neither screen is at least **90% visible**. The threshold, automatic visibility pause and sky cloud opacity are configurable. MCTube was previously called SkyTube.
 
 [Download releases](https://github.com/Eabusham2/MCTube/releases) · [Report an issue](https://github.com/Eabusham2/MCTube/issues) · [Account setup](docs/ACCOUNT_SETUP.md)
 
@@ -94,7 +94,7 @@ The provider dropdown is available when loading links and can also change an exi
 
 ## Sky placement, visibility and clouds
 
-The display is an actual perspective-projected sky plane, rendered before terrain. It follows your view by default, with its bottom edge held at or above the horizon: the far edge of the ground in front of you, where the fog begins. On the ground that's just below eye level. High above the ground, such as on a tower or flying with an elytra, the horizon drops, up to **30° below eye level**, so you can look further down and keep watching. When the screen stops moving down, its bottom edge rests on the ground with no sky showing underneath. It moves smoothly as you climb and descend. Looking down past the horizon stops the screen's vertical movement at that limit while it continues following your horizontal turns. Looking far enough down can move the screen out of view; the visibility rule still applies unless disabled.
+The display is an actual perspective-projected sky plane, rendered before terrain (in dynamic mode or with Topmost ticked it's drawn after the world instead; see below). It follows your view by default, with its bottom edge held at or above the horizon: the far edge of the ground in front of you, where the fog begins. On the ground that's just below eye level. High above the ground, such as on a tower or flying with an elytra, the horizon drops, up to **30° below eye level**, so you can look further down and keep watching. When the screen stops moving down, its bottom edge rests on the ground with no sky showing underneath. It moves smoothly as you climb and descend. Looking down past the horizon stops the screen's vertical movement at that limit while it continues following your horizontal turns. Looking far enough down can move the screen out of view; the visibility rule still applies unless disabled.
 
 **Y → Display → Screen width** adjusts its angular width from **15° to 110°**, with **54°** as the default. Height scales proportionally, and the horizon limit adapts to the selected size and your height above the ground. Hills, buildings and entities can still cover the video and affect its measured visibility. Your own character and anything you ride never count as cover, so **third person, freelook and elytra flight** keep playing.
 
@@ -103,6 +103,12 @@ When the sky is the target, **H** pins its currently displayed direction and a s
 Terrain and entities render naturally in front of the screen. The optional chat panel is appended on the right; the **video itself remains centered** until constrained by the horizon.
 
 The visibility threshold uses the video's frustum-clipped projected area plus an occlusion sample grid. It samples **20 × 12 rays at most ten times per second**, using the current rendered terrain sections and entity bounds. Source and flowing lava count as opaque; transparent water does not. This includes overhead blocks beyond the horizontal render-distance radius and excludes loaded sections that are not drawn. The visibility slider saves the whole percentage shown in its label. Short debounce intervals avoid rapid play/pause flicker at the threshold. This is an estimate rather than pixel-perfect measurement of every transparent pixel, entity silhouette, particle or shader effect. HUD elements and the chosen cloud opacity are not subtracted from this estimate. The chat sidebar does not count toward the video's visibility percentage.
+
+### Dynamic mode and Topmost
+
+**Y → Screens → Mode** switches the sky screen between **Sky** (above) and **Dynamic**. Dynamic keeps the screen centered on your view at the same size whether you look up, straight ahead or down at the ground, wherever you are. It's drawn over the ground and anything else in the world, so it's never hidden behind terrain. **H** pins it exactly where you're looking, above or below the horizon, at that size. Its visibility counts only how much of it is inside your view, so a pinned dynamic screen pauses when you turn away from it.
+
+The **Topmost** tick next to it applies to Sky mode only. When ticked, the sky screen keeps its normal placement but is drawn on top of everything, and the visibility pause is off, so playback keeps going wherever you look. Unticked, the sky screen works exactly as described above.
 
 Cloud opacity is applied only inside the sky screen's projected area, including its chat sidebar. **0%** hides those cloud fragments; **100%** restores vanilla clouds. The cloud slider saves the whole percentage shown in its label. Clouds outside the sky display retain their normal appearance. The implementation handles vanilla Fast and Fancy cloud pipelines; render-replacing shader packs and other mods that replace cloud/world rendering require separate compatibility testing.
 
@@ -114,6 +120,8 @@ Open **Y → Screens** to enable the surface view. It uses the same current vide
 | --- | --- | --- |
 | Master screens | On | Powers the selected screen views together |
 | Sky | On | Enables the original sky view |
+| Mode | Sky | **Sky** keeps the screen above the horizon; **Dynamic** keeps it centered on your view at any angle, drawn over the ground |
+| Topmost | Off | Sky mode only: draws the sky screen on top of everything and turns off the visibility pause |
 | Surface | Off | Enables the floor or locked block-face view |
 | Surface faces viewer | Off | Tilts a floor screen toward the viewer while keeping its bottom edge anchored |
 | Surface distance | 1.5 blocks | Places the following floor screen this far horizontally ahead; adjustable from 0.25 to 8 blocks |
@@ -131,7 +139,7 @@ With **Surface faces viewer off**, the video projects onto the visible block fac
 
 ### Visibility with two screens
 
-Each enabled screen measures its own visibility. Shared playback uses the **higher** of those two percentages, with the existing **90%** default threshold and debounce. For example, a 95%-visible floor screen keeps playback running while the sky is hidden; two 50%-visible screens still fall below the threshold. Their percentages are not added. The chat sidebar is excluded from the video visibility measurement in both views.
+Each enabled screen measures its own visibility. Shared playback uses the **higher** of those two percentages, with the existing **90%** default threshold and debounce. For example, a 95%-visible floor screen keeps playback running while the sky is hidden; two 50%-visible screens still fall below the threshold. Their percentages are not added. The chat sidebar is excluded from the video visibility measurement in both views. With **Topmost** ticked, the sky screen always counts as fully visible.
 
 The Display page's **Auto-pause by visibility** switch controls this shared rule. Disabling it allows the selected views to keep playing when out of sight; master power, individual screen selection, manual pause, focus and menus continue to apply as described above.
 
@@ -200,4 +208,4 @@ The pinned MCEF release starts Chromium with web security disabled globally. MCT
 `live-chat`, `video-controls`, `visibility-pause`, `position-lock`, `cloud-opacity`, `playback-speed`,
 `rewind`, `volume-control`, `mcef-modern`, `chromium`, `browser-player`, `youtube-iframe-api`,
 `youtube-data-api`, `oauth`, `desktop-oauth`, `loopback-http`, `java`, `java-21`,
-`javascript`, `gradle`, `fabric-api`, `captions`, `configurable-hotkeys`, `client-rendering`
+`javascript`, `gradle`, `fabric-api`, `captions`, `configurable-hotkeys`, `client-rendering`, `dynamic-screen`, `topmost`, `always-on-top`

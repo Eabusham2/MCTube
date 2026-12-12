@@ -147,6 +147,33 @@ class ModConfigTest {
     }
 
     @Test
+    void dynamicModePinsExactlyWhereYouLookAndTopmostIsOffByDefault() throws IOException {
+        ModConfig config = new ModConfig();
+        assertFalse(config.dynamicSky);
+        assertFalse(config.topmost);
+        assertFalse(config.skyTopmost());
+        config.dynamicSky = true;
+        config.setFollowView(false, 200, 70, 0);
+        assertEquals(-160, config.yaw);
+        assertEquals(70, config.pitch);
+        config.topmost = true;
+        // Topmost belongs to sky mode only.
+        assertFalse(config.skyTopmost());
+        Path path = directory.resolve("settings.json");
+        config.save(path);
+        ModConfig restored = ModConfig.load(path);
+        assertTrue(restored.dynamicSky);
+        assertTrue(restored.topmost);
+        assertEquals(70, restored.pitch);
+        assertFalse(restored.followView);
+        restored.dynamicSky = false;
+        assertTrue(restored.skyTopmost());
+        // Sky mode keeps its horizon limit for the same view.
+        restored.captureView(200, 70, 0);
+        assertEquals(SkyAnchor.aboveHorizon(200, 70, restored.angularWidth).pitch(), restored.pitch);
+    }
+
+    @Test
     void surfacePlacementPersistsWithoutChangingTheExistingSkyLock() throws IOException {
         Path path = directory.resolve("settings.json");
         ModConfig config = new ModConfig();
