@@ -153,23 +153,23 @@ public final class ControlScreen extends Screen {
         ModConfig c = mod.config();
         toggle("Master screens", c.screenOn, 0, 1, () -> c.screenOn = !c.screenOn);
         nextRow();
-        toggle("Sky", c.skyScreenOn, 0, 2, () -> c.skyScreenOn = !c.skyScreenOn);
-        toggle("Surface", c.surfaceScreenOn, 1, 2, () -> c.surfaceScreenOn = !c.surfaceScreenOn);
-        nextRow();
-        button("Mode: " + (c.dynamicSky ? "Dynamic" : "Sky"), 0, 2, () -> {
+        // Sky controls on the left, the surface switch on the right.
+        toggle("Sky", c.skyScreenOn, 0, 4, () -> c.skyScreenOn = !c.skyScreenOn);
+        button("Mode: " + (c.dynamicSky ? "Dynamic" : "Sky"), 1, 4, () -> {
             c.dynamicSky = !c.dynamicSky;
             mod.settingsChanged();
             rebuildWidgets();
         }).setTooltip(Tooltip.create(Component.literal("Sky: stays above the horizon, behind terrain. "
                 + "Dynamic: stays centered on your view at any angle, drawn over the ground. H pins either one.")));
-        int half = columnWidth(2);
+        int quarter = columnWidth(4);
         Checkbox topmostBox = addRenderableWidget(Checkbox.builder(Component.literal("Topmost"), font)
-                .pos(left + half + 4, y() + 2).maxWidth(half).selected(c.topmost)
+                .pos(left + 2 * (quarter + 4), y() + 2).maxWidth(quarter).selected(c.topmost)
                 .onValueChange((box, value) -> { c.topmost = value; mod.settingsChanged(); })
                 .tooltip(Tooltip.create(Component.literal("Sky mode only: draws the sky screen on top of everything. "
                         + "The visibility pause is off while it's ticked.")))
                 .build());
         topmostBox.active = !c.dynamicSky;
+        toggle("Surface", c.surfaceScreenOn, 3, 4, () -> c.surfaceScreenOn = !c.surfaceScreenOn);
         nextRow();
         toggle("Surface faces viewer", c.surfaceFacingViewer, 0, 1,
                 () -> c.surfaceFacingViewer = !c.surfaceFacingViewer);
