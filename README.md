@@ -1,4 +1,4 @@
-<img src="src/main/resources/assets/mctube/icon.png" alt="MCTube icon" width="128" align="right">
+<img src="docs/images/icon.png" alt="MCTube icon" width="128" align="right">
 
 # MCTube
 
